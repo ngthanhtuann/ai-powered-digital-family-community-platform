@@ -211,5 +211,70 @@ export async function downloadAndOpen(
   const file = await File.downloadFileAsync(`${API_BASE_URL}${API_PREFIX}${path}`, target, {
     headers: { Authorization: `Bearer ${access}` },
   });
-  await File.preview(file, { title, mimeType });
+  if (await File.canPreview(file, { mimeType })) {
+    await File.preview(file, { title, mimeType });
+    return;
+  }
+  // Máy không có ứng dụng mở được loại tệp này (ví dụ CSV): cho người dùng chọn thư mục để lưu tệp.
+  const { Directory } = await import('expo-file-system');
+  let folder;
+  try {
+    folder = await Directory.pickDirectoryAsync();
+  } catch {
+    throw new Error(
+      'Máy chưa có ứng dụng mở được tệp này và bạn chưa chọn nơi lưu. Hãy cài ứng dụng phù hợp hoặc chọn thư mục để lưu tệp.',
+    );
+  }
+  await folder.createFile(fileName, mimeType).write(await file.bytes());
+}
+
+const mediaFiles = new Map<string, Promise<string>>();
+
+/**
+ * Trả đường dẫn file:// của ảnh media có kiểm quyền. Thẻ Image của React Native trên Android không gửi header
+ * Authorization nên phải tải tệp về bộ nhớ đệm kèm Bearer JWT rồi mới hiện. Tệp được xóa khi đăng xuất.
+ */
+export function mediaFileUri(mediaId: string): Promise<string> {
+  let pending = mediaFiles.get(mediaId);
+  if (!pending) {
+    pending = downloadMedia(mediaId);
+    mediaFiles.set(mediaId, pending);
+    // Lỗi thì bỏ khỏi danh sách để lần bấm "thử lại" tải lại thật.
+    pending.catch(() => mediaFiles.delete(mediaId));
+  }
+  return pending;
+}
+
+async function downloadMedia(mediaId: string): Promise<string> {
+  const { Directory, File, Paths } = await import('expo-file-system');
+  const folder = new Directory(Paths.cache, 'media');
+  folder.create({ intermediates: true, idempotent: true });
+  const target = new File(folder, mediaId);
+  // shortcut: ảnh đã tải dùng lại tới khi đăng xuất; muốn cập nhật ảnh bị thay thì cần thêm hạn dùng.
+  if (target.exists) return target.uri;
+  const download = () => {
+    const access = tokenStorage.getAccess();
+    if (!access)
+      throw new ApiError('AUTH_002', 'Phiên đăng nhập đã hết, vui lòng đăng nhập lại.', 401);
+    return File.downloadFileAsync(
+      `${API_BASE_URL}${API_PREFIX}/media/${encodeURIComponent(mediaId)}/content`,
+      target,
+      { headers: { Authorization: `Bearer ${access}` }, idempotent: true },
+    );
+  };
+  try {
+    return (await download()).uri;
+  } catch {
+    // Có thể access token vừa hết hạn: gọi một API qua axios để interceptor làm mới token rồi thử lại một lần.
+    await api.get('/users/me');
+    return (await download()).uri;
+  }
+}
+
+/** Xóa ảnh đã tải khi đăng xuất, để người dùng sau trên cùng máy không xem được. */
+export async function clearMediaFiles() {
+  mediaFiles.clear();
+  const { Directory, Paths } = await import('expo-file-system');
+  const folder = new Directory(Paths.cache, 'media');
+  if (folder.exists) folder.delete();
 }

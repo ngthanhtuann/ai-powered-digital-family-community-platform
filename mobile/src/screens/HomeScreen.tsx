@@ -158,6 +158,9 @@ export function HomeScreen({ navigation: drawer }: DrawerScreenProps<AppDrawerPa
   if (session.status !== 'signedIn') return null;
   const { user, membership } = session;
   const role = user.roles.includes('SYSTEM_ADMIN') ? 'SYSTEM_ADMIN' : (membership.role ?? 'MEMBER');
+  // BRANCH_ADMIN không gắn chi là trưởng họ, như roleLabel của web (frontend/src/services/admin.ts).
+  const roleLabel =
+    role === 'BRANCH_ADMIN' && !membership.branchId ? 'Trưởng họ' : (ROLE_LABEL[role] ?? role);
   const weekPosts =
     posts.data?.items.filter((p) => now - new Date(p.createdAt).getTime() <= 7 * DAY) ?? [];
   const postsCapped =
@@ -190,9 +193,7 @@ export function HomeScreen({ navigation: drawer }: DrawerScreenProps<AppDrawerPa
             Gia đình: {membership.familyName}
           </Text>
         ) : null}
-        <Text style={[text.body, { color: colors.textSecondary }]}>
-          Vai trò: {ROLE_LABEL[role] ?? role}
-        </Text>
+        <Text style={[text.body, { color: colors.textSecondary }]}>Vai trò: {roleLabel}</Text>
       </Card>
       {scope.isSystemAdmin ? <AdminFamilyPicker /> : null}
       {!ready ? (

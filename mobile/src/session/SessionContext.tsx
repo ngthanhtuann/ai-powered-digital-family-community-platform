@@ -11,7 +11,7 @@ import {
   type ReactNode,
 } from 'react';
 import type { NoticeMessage } from '../components/ui';
-import { ApiError, setSessionHandlers } from '../services/api';
+import { ApiError, clearMediaFiles, setSessionHandlers } from '../services/api';
 import {
   getMyMembership,
   getMyProfile,
@@ -93,6 +93,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const toSignedOut = useCallback(
     (notice?: NoticeMessage) => {
       queryClient.clear();
+      clearMediaFiles().catch(() => undefined);
       setSession({ status: 'signedOut', notice });
     },
     [queryClient],

@@ -137,7 +137,7 @@ export function RootNavigator() {
           <Stack.Screen
             name="PhotoViewer"
             component={PhotoViewerScreen}
-            options={{ title: 'Xem ảnh' }}
+            options={({ route }) => ({ title: route.params.document ? 'Xem tài liệu' : 'Xem ảnh' })}
           />
           <Stack.Screen
             name="Notifications"

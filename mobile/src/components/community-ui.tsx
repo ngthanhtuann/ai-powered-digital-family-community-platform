@@ -3,10 +3,9 @@ import type * as ImagePicker from 'expo-image-picker';
 import { useMemo, useState } from 'react';
 import { ActivityIndicator, Image, Pressable, ScrollView, Text, View } from 'react-native';
 import type { ApiMeta } from '../services/api-types';
-import { API_BASE_URL } from '../services/api';
 import { communityApi, type Media, type UploadAsset } from '../services/community';
 import { useFamilyScope } from '../session/FamilyScope';
-import { tokenStorage } from '../services/token-storage';
+import { useMediaFile } from './heritage-ui';
 import { colors, text } from '../theme';
 import { Button, Card, Notice } from './ui';
 
@@ -71,12 +70,15 @@ export function ListLoadingMore({ loading }: { loading: boolean }) {
 
 /** Media chỉ đọc được sau khi gửi Bearer JWT; không dùng URL public. */
 export function MediaImage({ media }: { media: Media }) {
-  const [failed, setFailed] = useState(false);
-  const access = tokenStorage.getAccess();
-  if (failed || !access) {
+  const file = useMediaFile(media.id);
+  const [broken, setBroken] = useState(false);
+  if (file.failed || broken) {
     return (
       <Pressable
-        onPress={() => setFailed(false)}
+        onPress={() => {
+          setBroken(false);
+          file.retry();
+        }}
         accessibilityRole="button"
         accessibilityLabel="Thử tải lại ảnh"
         style={{
@@ -97,12 +99,9 @@ export function MediaImage({ media }: { media: Media }) {
   return (
     <Image
       accessibilityLabel={media.caption || media.fileName}
-      source={{
-        uri: `${API_BASE_URL}/api/v1/media/${encodeURIComponent(media.id)}/content`,
-        headers: { Authorization: `Bearer ${access}` },
-      }}
+      source={file.uri ? { uri: file.uri } : undefined}
       resizeMode="cover"
-      onError={() => setFailed(true)}
+      onError={() => setBroken(true)}
       style={{ height: 150, width: 180, borderRadius: 6, backgroundColor: colors.surfaceMuted }}
     />
   );
