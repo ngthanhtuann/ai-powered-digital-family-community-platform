@@ -1,8 +1,7 @@
 // Component dùng chung cho màn Cây gia phả, Tra cứu xưng hô, Thông tin thành viên (UC-GEN-06, 07, 08; SCRUM-90).
 import { useState } from 'react';
 import { Image, Pressable, Text, View } from 'react-native';
-import { API_BASE_URL } from '../services/api';
-import { tokenStorage } from '../services/token-storage';
+import { useMediaFile } from './heritage-ui';
 import { colors, radius, size, text } from '../theme';
 
 type Gender = 'MALE' | 'FEMALE' | 'OTHER' | null | undefined;
@@ -32,18 +31,15 @@ export function PersonAvatar({
   mediaId?: string | null;
   size?: number;
 }) {
+  const file = useMediaFile(mediaId);
   const [failed, setFailed] = useState(false);
-  const access = tokenStorage.getAccess();
   const initial = (name?.trim().split(/\s+/).pop() ?? '?').charAt(0).toUpperCase();
   const shape = { width: box, height: box, borderRadius: box / 2 };
-  if (mediaId && access && !failed) {
+  if (file.uri && !failed) {
     return (
       <Image
         accessibilityIgnoresInvertColors
-        source={{
-          uri: `${API_BASE_URL}/api/v1/media/${encodeURIComponent(mediaId)}/content`,
-          headers: { Authorization: `Bearer ${access}` },
-        }}
+        source={{ uri: file.uri }}
         onError={() => setFailed(true)}
         style={[shape, { backgroundColor: colors.surfaceMuted }]}
       />

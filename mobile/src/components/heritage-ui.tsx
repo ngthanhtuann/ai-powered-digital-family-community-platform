@@ -1,8 +1,20 @@
-import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useEffect, useState } from 'react';
 import { Image, Pressable, Text, type ImageStyle, type StyleProp } from 'react-native';
-import { API_BASE_URL } from '../services/api';
-import { tokenStorage } from '../services/token-storage';
+import { mediaFileUri } from '../services/api';
 import { colors, text } from '../theme';
+
+/** Tải ảnh có kiểm quyền về máy (xem mediaFileUri); `uri` là file:// khi tải xong. */
+export function useMediaFile(mediaId?: string | null) {
+  const query = useQuery({
+    queryKey: ['media-file', mediaId],
+    queryFn: () => mediaFileUri(mediaId as string),
+    enabled: Boolean(mediaId),
+    staleTime: Infinity,
+    retry: false,
+  });
+  return { uri: query.data, failed: query.isError, retry: () => query.refetch() };
+}
 
 /**
  * Ảnh media có kiểm tra quyền: gửi Bearer JWT (không có URL public). Backend không có thumbnail nên FlatList chỉ
@@ -21,12 +33,20 @@ export function AuthImage({
   resizeMode?: 'cover' | 'contain';
   onFail?: () => void;
 }) {
-  const [failed, setFailed] = useState(false);
-  const access = tokenStorage.getAccess();
-  if (failed || !access) {
+  const file = useMediaFile(mediaId);
+  // Tải được nhưng không hiện được thành ảnh (ví dụ tệp PDF) cũng tính là lỗi.
+  const [broken, setBroken] = useState(false);
+  const failed = file.failed || broken;
+  useEffect(() => {
+    if (failed) onFail?.();
+  }, [failed, onFail]);
+  if (failed) {
     return (
       <Pressable
-        onPress={() => setFailed(false)}
+        onPress={() => {
+          setBroken(false);
+          file.retry();
+        }}
         accessibilityRole="button"
         accessibilityLabel={`Thử tải lại ${label}`}
         style={[
@@ -43,15 +63,9 @@ export function AuthImage({
   return (
     <Image
       accessibilityLabel={label}
-      source={{
-        uri: `${API_BASE_URL}/api/v1/media/${encodeURIComponent(mediaId)}/content`,
-        headers: { Authorization: `Bearer ${access}` },
-      }}
+      source={file.uri ? { uri: file.uri } : undefined}
       resizeMode={resizeMode}
-      onError={() => {
-        setFailed(true);
-        onFail?.();
-      }}
+      onError={() => setBroken(true)}
       style={[{ backgroundColor: colors.surfaceMuted }, style]}
     />
   );
