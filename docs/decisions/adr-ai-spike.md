@@ -1,8 +1,7 @@
 # ADR: Spike AI, RAG, Spring AI, pgvector
 
-> **Người làm:** TV5 (Lê Nhựt) | **Reviewer:** TV3 (PiLo257) | **Task Jira:** SCRUM-24
-> **Ngày:** 09/10/2026 (chốt `vector(768)`), cập nhật 14/10/2026 (số liệu đo) và 18/10/2026 (phiên bản Spring Boot, mục 4) | **Người quyết định:** TV5 đề xuất, TV1 chốt (`erd.md` X12)
-> **Trạng thái:** Đã merge vào `develop`; chọn Gemini ở mức sơ bộ (còn bảng đánh giá top-3 và chấm chất lượng câu trả lời, mục 3.2 và 3.3) | **Ngày thử nghiệm:** số liệu đo được ghi ngày 14/10/2026 (commit `d8c7417`, SCRUM-34); giá tra ngày 09/10/2026. TV5 xác nhận lại ngày chạy thực tế nếu khác.
+**Người viết:** TV5 (Lê Nhựt) | **Task Jira:** SCRUM-24
+
 > Mã thử nghiệm nằm ở nhánh `spike/SCRUM-24-rag` (không merge vào `develop`). **Không có API key trong repo.** Thiết kế chi tiết RAG viết ở `ai-rag.md` (SCRUM-34, Sprint 2).
 
 ## 1. Bối cảnh
@@ -96,4 +95,4 @@ Lý do: đã tích hợp và đo thành công với tiếng Việt; tìm kiếm 
 
 - SCRUM-34: viết `ai-rag.md` (phân đoạn dữ liệu, prompt hệ thống, ngưỡng điểm, giới hạn, quyền dữ liệu) dựa trên quyết định này.
 - Bảng `ai_embedding_chunk` đưa vào ERD (SCRUM-28) với cột `vector(768)`.
-- TV5: lập bảng đối chiếu cho 10 câu hỏi (câu hỏi, 3 kết quả gần nhất, đáp án kỳ vọng, đúng/sai) và chấm 5 câu trả lời mẫu; chỉ đánh dấu "Đạt" khi có bảng này.
+- Lập bảng đối chiếu cho 10 câu hỏi (câu hỏi, 3 kết quả gần nhất, đáp án kỳ vọng, đúng/sai) và chấm 5 câu trả lời mẫu; chỉ đánh dấu "Đạt" khi có bảng này.

@@ -1,8 +1,8 @@
 # Báo cáo cuối kỳ FamilyConnect: chương 1, 2, 6 và Other comments (SCRUM-71)
 
-**Người viết:** TV1 Tuấn | **Reviewer:** TV4 | **Đối chiếu:** `develop` tại `c558794` (19/11/2026)
+**Người viết:** TV1 Tuấn | **Đối chiếu:** `develop` (19/11/2026)
 
-Tài liệu này là phần TV1 phụ trách trong báo cáo cuối kỳ. Chương 3 (phân tích, thiết kế), 4 (cài đặt) và 5 (kiểm thử) lấy từ các tài liệu đã có, liệt kê ở mục 4. Bảng đối chiếu đề tài nằm ở `requirements-traceability.md`.
+Tài liệu này là một phần của báo cáo cuối kỳ. Chương 3 (phân tích, thiết kế), 4 (cài đặt) và 5 (kiểm thử) lấy từ các tài liệu đã có, liệt kê ở mục 4. Bảng đối chiếu đề tài nằm ở `requirements-traceability.md`.
 
 ## 1. Mở đầu
 
@@ -58,13 +58,13 @@ Tài liệu này là phần TV1 phụ trách trong báo cáo cuối kỳ. Chươ
 
 **High Availability mức cơ bản.** `docker-compose.ha.yml` chạy 2 bản backend sau Nginx, tự khởi động lại, giới hạn tần suất dùng chung qua PostgreSQL; thử tắt một bản backend: 30/30 yêu cầu vẫn trả HTTP 200 (`high-availability-7-11.md`).
 
-**Chi phí LLM.** Ước tính theo bảng giá Gemini ngày 17/11/2026 và giả định 3.000 token vào, 300 token ra mỗi câu hỏi: khoảng 0,00165 USD/câu, 16,5 USD cho 10.000 câu/tháng (`ai-report-scrum-80.md`, PR #148). Chỉ lập lại embedding khi nội dung đổi (băm nội dung).
+**Chi phí LLM.** Ước tính theo bảng giá Gemini ngày 17/11/2026 và giả định 3.000 token vào, 300 token ra mỗi câu hỏi: khoảng 0,00165 USD/câu, 16,5 USD cho 10.000 câu/tháng (`ai-report-scrum-80.md`). Chỉ lập lại embedding khi nội dung đổi (băm nội dung).
 
 ## 4. Nguồn cho chương 3, 4, 5
 
 | Chương | Tài liệu |
 |---|---|
 | 3. Phân tích và thiết kế | `docs/01-srs/srs.md`, `docs/01-srs/use-cases/*.md`, `docs/02-design/architecture.md`, `class-diagram.md`, `business-process.md`, `docs/03-database/erd.md`, `data-dictionary.md`, `docs/04-api/openapi/*.yaml` |
-| 4. Cài đặt | `genealogy-report.md` (TV1), báo cáo module của TV2–TV5, `docs/02-design/ai-rag.md`, `algorithm-relationship.md` |
+| 4. Cài đặt | `genealogy-report.md`, báo cáo các module, `docs/02-design/ai-rag.md`, `algorithm-relationship.md` |
 | 5. Kiểm thử và đánh giá | `docs/06-test/test-plan.md`, `regression-7-01.md`, `performance-6-04.md`, `security-config-6-05.md`, `high-availability-7-11.md`, `ai-quality-scrum-69.md` |
 | Demo | `demo-script.md` (SCRUM-72) |

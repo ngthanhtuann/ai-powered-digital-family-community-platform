@@ -1,8 +1,6 @@
 # Hướng dẫn sử dụng: AI và Mobile
 
-> **Người viết:** TV5 (Lê Nhựt) | **Reviewer:** TV3 (PiLo257) | **Task:** SCRUM-98
-> **Đối tượng:** thành viên gia đình dùng FamilyConnect trên Web hoặc Android.
-> **Lưu ý ảnh:** ảnh màn hình thật sẽ được ghép sau khi có APK FamilyConnect để chạy trên thiết bị/emulator.
+**Người viết:** TV5 (Lê Nhựt) | **Task Jira:** SCRUM-98
 
 ## 1. Trước khi bắt đầu
 
@@ -157,23 +155,7 @@ Từ trang chi tiết hoặc một số màn hình, nút **Trợ lý AI** nổi 
 | Không thể hỏi bằng AI | Kiểm tra tài khoản đã xác minh và còn quyền truy cập gia đình; liên hệ quản trị gia đình nếu membership đang chờ duyệt. |
 | Ảnh di sản không mở được từ kết quả AI | Mobile hiện chưa có màn xem ảnh di sản qua nguồn AI; mở trên Web. |
 
-## 7. Checklist reviewer TV3 (8-05)
-
-Reviewer thử theo thứ tự này trên thiết bị Android mới cài hoặc Expo Go:
-
-1. Làm theo đúng một trong hai hướng dẫn cài đặt ở mục 4; xác nhận có thể mở app và đăng nhập.
-2. Mở menu, lần lượt vào Bảng tin, Sự kiện, Cây gia phả, Tra cứu xưng hô, Danh bạ, Di sản, Trợ lý AI và Tìm kiếm; xác nhận tên menu khớp nội dung.
-3. Tìm một thành viên hoặc sự kiện bằng từ khóa; mở nguồn và quay lại kết quả.
-4. Hỏi một câu có dữ kiện từ seed demo và xác nhận câu trả lời có nguồn; hỏi một dữ kiện không có (ví dụ số dư quỹ khuyến học) và xác nhận AI không đoán.
-5. Tra quan hệ giữa hai thành viên, nhấn **Giải thích bằng AI**; mở một bài viết/câu chuyện và thử **Tóm tắt bằng AI**.
-6. Thử ngắt mạng rồi khôi phục, xác nhận có thông báo lỗi/thử lại chứ app không bị treo.
-7. Chụp màn hình thật tối thiểu: Đăng nhập, menu drawer, Trợ lý AI có câu trả lời/citation, Tìm kiếm có kết quả và màn giải thích/tóm tắt. Che email/tên thật nếu không phải seed demo.
-
-| Người thử | Thiết bị / cách cài | Kết quả | Ảnh chụp | Ngày |
-|---|---|---|---|---|
-| TV3 (PiLo257) | Chờ reviewer điền | Chưa thử | Chờ bổ sung | — |
-
-## 8. Tham khảo
+## 7. Tham khảo
 
 - Hướng dẫn cài đặt Mobile trong repo: [`mobile/README.md`](../../mobile/README.md).
 - Kiến trúc Mobile: [`mobile.md`](../02-design/mobile.md).

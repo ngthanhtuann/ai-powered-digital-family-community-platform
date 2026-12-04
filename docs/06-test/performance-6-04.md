@@ -1,10 +1,8 @@
 # [6-04] Báo cáo kiểm thử hiệu năng
 
-**Người làm:** TV1 Tuấn (nhận lại từ TV2 ngày 12/11/2026)
+**Người viết:** TV1 Tuấn (nhận lại từ TV2 ngày 12/11/2026)
 
-**Reviewer:** TV5
-
-**Nhánh chuẩn đối chiếu:** `develop` tại `5b02b03` (12/11/2026); phần AI đo lại 15/11/2026 trên `develop` tại `45f4ce8` (mục 5.3)
+**Nhánh chuẩn đối chiếu:** `develop` (12/11/2026); phần AI đo lại 15/11/2026 trên `develop` (mục 5.3)
 **Phạm vi:** API cây gia phả, tra quan hệ, bảng tin, tìm kiếm ngữ nghĩa, chatbot (Jira SCRUM-59, NFR-12).
 
 > Mọi số liệu dưới đây đo thật trên máy ghi ở mục 2, mỗi kịch bản chạy một lần. Phần chưa đo được ghi "Chưa xác minh".
@@ -68,7 +66,7 @@ Get-Content -Raw docker\perf\k6-api.js | docker run --rm -i --network <mạng> -
 
 ## 5. Kết quả
 
-Đơn vị ms. "req/s" là số yêu cầu chia cho 30 giây. "Trước" là `develop` tại `5b02b03`, "Sau" là nhánh SCRUM-59 (mục 6).
+Đơn vị ms. "req/s" là số yêu cầu chia cho 30 giây. "Trước" là `develop`, "Sau" là nhánh SCRUM-59 (mục 6).
 
 ### 5.1. 10 người dùng đồng thời
 
@@ -111,7 +109,7 @@ Ghi chú khi đo:
 
 - Gọi API từ Windows bằng `localhost` bị cộng thêm khoảng 2,1 giây mỗi request (máy thử IPv6 `::1` trước, cổng Docker chỉ mở IPv4); `/actuator/health` qua `localhost` mất 2.108 ms, qua `127.0.0.1` mất 9 ms. Đo bằng script trên Windows phải dùng `127.0.0.1`; k6 chạy trong mạng Docker không bị ảnh hưởng.
 - Khi chạy 5 VU liên tục sau khi sửa, 90% request trả 503 `AI_001` vì vượt hạn mức 100 embedding/phút của gói miễn phí Gemini (Gemini trả 429 `RESOURCE_EXHAUSTED`). Đây là giới hạn của gói, nên kịch bản AI chuyển sang tốc độ cố định.
-- Chat trên `develop` dùng model mặc định `gemini-2.5-flash`, model này trả 404 với khóa tạo mới (Google không còn cấp cho người dùng mới), nên mọi câu chat trả 503 `AI_001`. Số liệu chat ở trên đo với `gemini-3.5-flash-lite` (mặc định của nhánh SCRUM-69, PR #124).
+- Chat trên `develop` dùng model mặc định `gemini-2.5-flash`, model này trả 404 với khóa tạo mới (Google không còn cấp cho người dùng mới), nên mọi câu chat trả 503 `AI_001`. Số liệu chat ở trên đo với `gemini-3.5-flash-lite` (mặc định của nhánh SCRUM-69).
 
 ## 6. Phân tích và tối ưu
 
@@ -167,5 +165,5 @@ Sửa: thêm `WITH q AS MATERIALIZED (SELECT CAST(? AS vector) AS v)` và `CROSS
 ## 8. Hạn chế và đề xuất
 
 1. **Cả cây cùng lúc ở 50 VU:** chi phí còn lại là đọc và trả 3,4 MB JSON cho 6.250 người mỗi lần. Giao diện web và mobile không gọi kiểu này: chúng tải 3 đời rồi mở nhánh dần. Nếu cần, có thể làm task riêng: cache cây theo gia đình (xóa khi có thay đổi), hoặc giới hạn số node mỗi lần trả.
-2. **AI:** tải tìm kiếm bị giới hạn bởi hạn mức Gemini (gói miễn phí 100 embedding/phút), không phải bởi hệ thống; triển khai thật cần gói trả phí hoặc cache embedding câu hỏi. Chat trên `develop` cần đổi model mặc định (PR #124). Lời gọi embedding chưa có thời gian chờ (SCRUM-104).
+2. **AI:** tải tìm kiếm bị giới hạn bởi hạn mức Gemini (gói miễn phí 100 embedding/phút), không phải bởi hệ thống; triển khai thật cần gói trả phí hoặc cache embedding câu hỏi. Chat trên `develop` cần đổi model mặc định. Lời gọi embedding chưa có thời gian chờ (SCRUM-104).
 3. Mỗi kịch bản chạy một lần, trên một máy chạy chung k6, backend và DB. Nên đo lại trên máy triển khai (SCRUM-68) để có số liệu sát thực tế.

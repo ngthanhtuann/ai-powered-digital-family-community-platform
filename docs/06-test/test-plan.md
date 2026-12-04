@@ -1,7 +1,6 @@
 # Kế hoạch kiểm thử (Test Plan)
 
-> **Người viết:** TV1 (Tuấn Nguyễn Thanh) | **Reviewer:** TV4 (Huy Quốc) | **Task Jira:** SCRUM-27 | **Hạn nộp review:** Thứ Năm 15/10 (Sprint 2)
-> **Trạng thái:** Đã merge vào `develop` (Sprint 2) | Mẫu test case: [test-case-template.md](test-case-template.md)
+**Người viết:** TV1 (Tuấn Nguyễn Thanh) | **Task Jira:** SCRUM-27
 
 ## 1. Các mức kiểm thử
 

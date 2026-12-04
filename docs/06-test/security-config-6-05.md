@@ -1,10 +1,8 @@
 # [6-05] Checklist bảo mật cấu hình
 
-**Người làm:** TV3 (PiLo257)
+**Người viết:** TV3 (PiLo257)
 
-**Reviewer:** TV1
-
-**Nhánh chuẩn đối chiếu:** `develop` tại `ca54128` (11/11/2026)
+**Nhánh chuẩn đối chiếu:** `develop` (11/11/2026)
 **Phạm vi:** Secret, CORS, security headers, request size, rate limit, OWASP nhanh.
 
 > Trạng thái dưới đây phân biệt **đã kiểm tra mã nguồn** và **đã chạy test**. Không ghi PASS khi chưa chạy kiểm chứng trên backend thực tế.
@@ -15,7 +13,7 @@
 | CORS | `CORS_ALLOWED_ORIGINS` chỉ cho origin chính xác của web (phát triển mặc định `http://localhost:3000,http://localhost:3001`); không dùng `*`. Cần đặt domain thật khi triển khai. | Đã cấu hình; chờ chạy test |
 | Header bảo mật | Spring Security trả `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, `Permissions-Policy`; HSTS chỉ trên HTTPS. | Đã cấu hình; chờ chạy test HTTPS |
 | Giới hạn request | Spring multipart `max-file-size: 10MB`, `max-request-size: 11MB`; ảnh 5 MB, PDF HERITAGE 10 MB; lỗi `413 FILE_001`. | Có sẵn; chờ test upload |
-| Reverse proxy | Nginx cần `client_max_body_size 11m` và phải đổi lỗi vượt kích thước thành JSON `413 FILE_001` (không trả HTML). Repo chưa có cấu hình Nginx để sửa. | Chờ cấu hình triển khai (TV4/SCRUM-96) |
+| Reverse proxy | Nginx cần `client_max_body_size 11m` và phải đổi lỗi vượt kích thước thành JSON `413 FILE_001` (không trả HTML). Repo chưa có cấu hình Nginx để sửa. | Chờ cấu hình triển khai (SCRUM-96) |
 | Rate limit login | `POST /api/v1/auth/login`: 5 lần/phút theo cặp IP + email; vượt trả `429 RATE_001`, header `Retry-After`. | Có sẵn; chờ chạy test |
 | Rate limit refresh | `POST /api/v1/auth/refresh`: mặc định 20 lần/phút theo IP; chỉnh bằng `AUTH_REFRESH_RATE_LIMIT_PER_MINUTE`; vượt trả `429 RATE_001`, `Retry-After`. Bộ đếm nằm trong RAM từng backend (nhiều replica cần bộ đếm chung). | Đã bổ sung; chờ chạy test |
 | Rate limit AI | Chat 20 lần/giờ/người; search 30 lần/giờ/người; summary 10 lần/giờ/người theo cấu hình hiện tại; dùng `RATE_001`. | Có sẵn; chờ chạy test |
@@ -24,7 +22,7 @@
 | IDOR/RBAC | Test ma trận `RbacMatrixIntegrationTest` truy cập chéo gia đình, bao gồm `GET /media/{id}/content`, đòi `403 PERM_001` và không có `data`; người chưa xác minh `403 PERM_002`. | Có test; chưa chạy xác nhận |
 | Upload | `MediaStorage` kiểm tra magic bytes, so với phần mở rộng, lưu bằng UUID; media chỉ đọc qua endpoint kiểm tra quyền. | Có sẵn; chờ chạy test |
 
-## Cách TV1 kiểm thử
+## Cách kiểm thử
 
 1. Tạo `.env` từ `.env.example`, điền `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `JWT_SECRET` (ít nhất 32 byte), `CORS_ALLOWED_ORIGINS`. Chỉ dùng dữ liệu giả khi bật Gemini. Không đưa các giá trị này vào PR/log.
 2. Chạy `docker compose up -d db`; khi chạy Maven trực tiếp, truyền `SPRING_DATASOURCE_PASSWORD` và các biến kết nối DB tương ứng. Nếu chạy Docker toàn bộ, dùng `docker compose up --build`.

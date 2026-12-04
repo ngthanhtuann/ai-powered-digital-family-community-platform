@@ -1,7 +1,6 @@
 # Use case: Community và Events
 
-> **Người viết:** TV3 (PiLo257) | **Reviewer:** TV1 (Tuấn Nguyễn Thanh) | **Task Jira:** SCRUM-20 | **Hạn nộp review:** Thứ Sáu 9/10
-> **Trạng thái:** Đã merge vào `develop` (Sprint 1)
+**Người viết:** TV3 (PiLo257) | **Task Jira:** SCRUM-20
 
 ## 1. Phạm vi và Actor
 

@@ -1,8 +1,8 @@
 # FamilyConnect — Hướng dẫn sử dụng Auth, Community và Events
 
-**Task:** SCRUM-75 (8-05) · **Người thực hiện:** TV3 · **Reviewer:** TV1  
-**Đối tượng:** người dùng cuối trên Web. **Mã nguồn đối chiếu:** develop `b72bd39`.  
-**Minh chứng:** Ảnh Web và seed chụp ngày 19/11/2026 trên môi trường demo. Phạm vi SCRUM-75: Web; hướng dẫn AI và Mobile thuộc SCRUM-98 (TV5) theo `README.md` của thư mục hướng dẫn. Chờ TV1 test chéo.
+**Người viết:** TV3 | **Task Jira:** SCRUM-75 (8-05)  
+**Đối tượng:** người dùng cuối trên Web. **Mã nguồn đối chiếu:** develop.  
+**Minh chứng:** Ảnh Web và seed chụp ngày 19/11/2026 trên môi trường demo. Phạm vi SCRUM-75: Web; hướng dẫn AI và Mobile thuộc SCRUM-98 theo `README.md` của thư mục hướng dẫn.
 
 ## 1. Bắt đầu sử dụng
 
@@ -162,7 +162,7 @@ Trưởng họ/trưởng chi hoặc quản trị viên có quyền chọn loại
 
 *Hộp thoại xác nhận hủy sự kiện thử nghiệm; phía sau có sự kiện Họp mặt gia đình cuối năm và nút Sửa.*
 
-*Ảnh form sửa riêng chưa được thu thập. Ảnh xác nhận hủy cho thấy sự kiện thử đã xuất hiện trong danh sách. TV3 cho biết đã xác nhận hủy; chưa có ảnh kết quả sau khi hủy.*
+*Ảnh form sửa riêng chưa được thu thập. Ảnh xác nhận hủy cho thấy sự kiện thử đã xuất hiện trong danh sách. Chưa có ảnh kết quả sau khi hủy.*
 
 ### 4.2 RSVP và danh sách người tham dự
 1. Tại một sự kiện chưa bắt đầu, chọn **Tham dự**, **Không tham dự** hoặc **Có thể**. Có thể đổi phản hồi trước giờ bắt đầu; mỗi người chỉ có một trạng thái hiện hành.
@@ -218,7 +218,7 @@ Trong mục **Ảnh sự kiện**, xem ảnh hiện có. Nếu có quyền tải
 | Tải ảnh sự kiện, mở thông báo | Ảnh xuất hiện, thông báo đọc được. |
 | Hủy sự kiện thử do mình tạo | Sự kiện thử không còn trong danh sách hoạt động. |
 
-Chỉ dùng dữ liệu giả khi thực hành. Không hủy các sự kiện gốc hoặc duyệt tài khoản Tú đang dành cho demo chung. TV1 ghi nhận kết quả thực tế theo bảng nghiệm thu trong [báo cáo module](../09-report/community-events-report.md).
+Chỉ dùng dữ liệu giả khi thực hành. Không hủy các sự kiện gốc hoặc duyệt tài khoản Tú đang dành cho demo chung. Ghi nhận kết quả thực tế theo bảng nghiệm thu trong [báo cáo module](../09-report/community-events-report.md).
 
 ## 7. Nguồn đối chiếu và xác nhận
-Mã nguồn `frontend/src/app/{login,register,join-family,join-requests,community,events}`, các component Auth/Community/Events/NotificationBell, SRS và `docs/09-report/requirements-traceability.md`. Ảnh đính kèm ghi nhận môi trường demo local; không dùng thông tin gia đình thật. TV1 thực hiện theo các bước và ghi kết quả trước khi xác nhận hoàn thành SCRUM-75.
+Mã nguồn `frontend/src/app/{login,register,join-family,join-requests,community,events}`, các component Auth/Community/Events/NotificationBell, SRS và `docs/09-report/requirements-traceability.md`. Ảnh đính kèm ghi nhận môi trường demo local; không dùng thông tin gia đình thật. Thực hiện theo các bước và ghi kết quả trước khi xác nhận hoàn thành SCRUM-75.

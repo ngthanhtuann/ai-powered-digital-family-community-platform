@@ -1,9 +1,6 @@
 # Quy ước API chung
 
-> **Người viết:** TV3 (PiLo257)
-> **Reviewer:** TV1 (Tuấn Nguyễn Thanh)
-> **Task Jira:** SCRUM-21
-> **Trạng thái:** Đã merge vào `develop` (Sprint 1)
+**Người viết:** TV3 (PiLo257) | **Task Jira:** SCRUM-21
 
 Tài liệu này quy định chuẩn API chung của FamilyConnect cho web và mobile. Tất cả module phải tuân theo tài liệu này khi thiết kế OpenAPI và triển khai backend.
 

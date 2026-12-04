@@ -1,7 +1,7 @@
 # Design system
 
-> **Người viết:** TV5 (Lê Nhựt) | **Reviewer:** TV3 (PiLo257) | **Task Jira:** SCRUM-25
-> **Trạng thái:** Đã merge vào `develop` (Sprint 2) | **Phiên bản:** 0.6 (layout và menu theo vai trò, bổ sung các variant Sprint 2, bộ icon, mục 5.2 và mục 8 hướng dẫn dùng)
+**Người viết:** TV5 (Lê Nhựt) | **Task Jira:** SCRUM-25
+
 > Liên quan: `figma-links.md` (link Figma), SCRUM-84 (bản mobile).
 > Figma: page [01 Design system](https://www.figma.com/design/LDT41oUdTnmwaUugJlvrLK/Java?node-id=4-112) của file chung.
 
@@ -238,7 +238,7 @@ File Figma chung (xem `figma-links.md`) có sẵn các biến và style theo đ�
 
 Đã xử lý ở v0.6: nút desktop dưới 44px; ô tìm kiếm và ô chọn về 42px; màu ngoài bảng màu (chữ `#A08060`, `#5C4033`, `#6B5C4A`, `#D4B896` và các nền, viền nhạt) gắn về biến mục 1; màu cây gia phả thành biến `accent/*`; bo góc 4, 5, 8, 10 về 6 hoặc 12; chữ dưới 12px về `caption`; thêm kiểu nút Secondary. Sidebar và header cũ thay bằng component mục 5.2.
 
-Còn lại, chờ TV5 quyết định:
+Còn lại, chưa xử lý:
 
 - Cỡ chữ 13, 15, 16, 20px và chữ để line-height tự động trong các màn Tổng quan (chưa gắn text style vì đổi cỡ sẽ làm lệch bố cục).
 - Chữ trắng trên `accent/xanh-lá` (3.9) và `accent/hồng` (3.3) chưa đạt 4.5; nên dùng chữ to và đậm (từ 18px đậm) hoặc đổi sang màu đậm hơn.
@@ -257,4 +257,4 @@ Bản đầy đủ có trên page `01 Design system`, khung "Hướng dẫn dùn
 6. **Nút:** mỗi màn 1 Primary; hành động phụ Secondary; xóa, khóa, khôi phục Danger; tắt `Hiện biểu tượng` khi không cần icon.
 7. **Màu và chữ:** chỉ dùng biến collection `Color` và 6 text style; không gõ mã màu, không detach, không ghi đè màu.
 8. **Nội dung:** chữ trên màn hình bằng tiếng Việt cho người dùng; API, UUID, mã lỗi, tên trường ghi ở dòng "Ghi chú FR / API" dưới khung.
-9. **Xong việc:** dán link khung vào `figma-links.md` (không xuất ảnh), nhờ TV5 kiểm tra đồng bộ.
+9. **Xong việc:** dán link khung vào `figma-links.md` (không xuất ảnh).
