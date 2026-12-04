@@ -111,11 +111,8 @@ export const heritageManageApi = {
     familyId: string,
     caption?: string,
   ) => {
-    const form = new FormData();
-    form.append('file', { uri: file.uri, name: file.name, type: file.mimeType } as unknown as Blob);
-    form.append('ownerType', 'HERITAGE');
-    form.append('ownerId', familyId);
-    if (caption?.trim()) form.append('caption', caption.trim());
-    return api.upload<{ id: string }>('/media', form);
+    const fields: Record<string, string> = { ownerType: 'HERITAGE', ownerId: familyId };
+    if (caption?.trim()) fields.caption = caption.trim();
+    return api.upload<{ id: string }>('/media', file, fields);
   },
 };

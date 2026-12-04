@@ -59,7 +59,8 @@ export function CreatePostScreen() {
 
   const addAssets = (selected: ImagePicker.ImagePickerAsset[]) => {
     try {
-      setAssets((current) => [...current, ...selected.map(toUploadAsset)]);
+      const added = selected.map(toUploadAsset);
+      setAssets((current) => [...current, ...added]);
       setError(null);
     } catch (caught) {
       setError((caught as Error).message);
@@ -118,6 +119,7 @@ export function CreatePostScreen() {
         await communityApi.uploadImage(id, assets[i], setProgress);
         setNextImage(i + 1);
       }
+      setProgress(null);
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['posts'] }),
         queryClient.invalidateQueries({ queryKey: ['post', id] }),

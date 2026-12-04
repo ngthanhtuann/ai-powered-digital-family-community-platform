@@ -63,8 +63,6 @@ export const eventManageApi = {
       { attended },
     ),
   uploadMedia: (id: string, file: { uri: string; name: string; mimeType: string }) => {
-    const form = new FormData();
-    form.append('file', { uri: file.uri, name: file.name, type: file.mimeType } as unknown as Blob);
-    return api.upload<EventMedia>(`/events/${encodeURIComponent(id)}/media`, form);
+    return api.upload<EventMedia>(`/events/${encodeURIComponent(id)}/media`, file);
   },
 };
