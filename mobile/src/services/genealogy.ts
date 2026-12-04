@@ -40,11 +40,7 @@ export const genealogyApi = {
     api.put<Person>(`/persons/${encodeURIComponent(personId)}`, input),
   /** Ảnh đại diện: tải lên /media rồi gán avatarMediaId bằng updatePerson. */
   uploadPersonPhoto: (personId: string, file: UploadAsset) => {
-    const form = new FormData();
-    form.append('file', { uri: file.uri, name: file.name, type: file.mimeType } as unknown as Blob);
-    form.append('ownerType', 'PERSON');
-    form.append('ownerId', personId);
-    return api.upload<{ id: string }>('/media', form);
+    return api.upload<{ id: string }>('/media', file, { ownerType: 'PERSON', ownerId: personId });
   },
   saveProfession: (personId: string, input: ProfessionInput) =>
     api.put<ProfessionProfile>(

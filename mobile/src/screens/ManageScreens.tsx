@@ -9,7 +9,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import { useState } from 'react';
 import { Pressable, Share, Text, View } from 'react-native';
 import { AdminFamilyPicker } from '../components/AdminFamilyPicker';
-import { EmptyPanel } from '../components/community-ui';
+import { EmptyPanel, ErrorPanel } from '../components/community-ui';
 import { ErrorText, Pager, Pill, Select } from '../components/form-ui';
 import { PersonAvatar } from '../components/genealogy-ui';
 import { Button, Card, Loading, Notice, Screen, TextField } from '../components/ui';
@@ -116,7 +116,7 @@ export function MembersScreen({
           />
           <Button title="Tìm" variant="secondary" onPress={runSearch} />
           {list.isPending ? <Loading label="Đang tải danh sách..." /> : null}
-          <ErrorText error={list.error} />
+          {list.isError ? <ErrorPanel error={list.error} retry={() => list.refetch()} /> : null}
           {list.isSuccess && list.data.items.length === 0 ? (
             <EmptyPanel
               message={q ? 'Không có thành viên phù hợp.' : 'Gia đình chưa có thành viên.'}

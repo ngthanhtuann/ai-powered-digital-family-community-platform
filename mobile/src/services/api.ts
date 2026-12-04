@@ -3,7 +3,6 @@ import axios, {
   AxiosError,
   create as createAxios,
   isAxiosError,
-  type AxiosProgressEvent,
   type AxiosRequestConfig,
 } from 'axios';
 import type {
@@ -173,23 +172,67 @@ export const api = {
   put: <T>(url: string, data?: unknown) => request<T>({ method: 'PUT', url, data }),
   patch: <T>(url: string, data?: unknown) => request<T>({ method: 'PATCH', url, data }),
   delete: (url: string) => request<null>({ method: 'DELETE', url }),
-  /** Multipart dùng cùng client để được gắn JWT, xử lý refresh và lỗi chuẩn. */
-  upload: async <T>(url: string, form: FormData, onProgress?: (percent: number) => void) => {
-    const res = await client.request<ApiSuccess<T>>({
-      method: 'POST',
-      url,
-      data: form,
-      headers: { 'Content-Type': 'multipart/form-data' },
-      onUploadProgress: (event: AxiosProgressEvent) => {
-        if (event.total && event.total > 0) {
-          onProgress?.(Math.min(100, Math.round((event.loaded / event.total) * 100)));
-        }
-      },
-      timeout: 60000,
-    });
-    return res.data.data;
-  },
+  upload: uploadFile,
 };
+
+export type UploadFile = { uri: string; name: string; mimeType: string };
+
+/**
+ * Tải tệp lên (multipart, trường `file`) bằng native của expo-file-system. FormData của React Native trên Android
+ * làm hỏng ảnh vài MB: backend nhận thân request bị cắt (EOFException), dù cùng tệp gửi bằng curl thì được.
+ * Gọi /users/me trước để interceptor làm mới access token nếu đã hết hạn (File.upload không đi qua axios).
+ */
+async function uploadFile<T>(
+  url: string,
+  file: UploadFile,
+  fields: Record<string, string> = {},
+  onProgress?: (percent: number) => void,
+): Promise<T> {
+  const { Directory, File, Paths, UploadType } = await import('expo-file-system');
+  await api.get('/users/me');
+  const access = tokenStorage.getAccess();
+  if (!access)
+    throw new ApiError('AUTH_002', 'Phiên đăng nhập đã hết, vui lòng đăng nhập lại.', 401);
+  // Native gửi tên tệp theo đường dẫn; chép sang tên đã chuẩn hóa vì backend so đuôi tên tệp với nội dung (FILE_002).
+  const folder = new Directory(Paths.cache, 'upload');
+  folder.create({ intermediates: true, idempotent: true });
+  const copy = new File(folder, file.name);
+  if (copy.exists) copy.delete();
+  new File(file.uri).copy(copy);
+  let result;
+  try {
+    result = await copy.upload(`${API_BASE_URL}${API_PREFIX}${url}`, {
+      uploadType: UploadType.MULTIPART,
+      fieldName: 'file',
+      mimeType: file.mimeType,
+      parameters: fields,
+      headers: { Authorization: `Bearer ${access}` },
+      onProgress: ({ bytesSent, totalBytes }) => {
+        if (totalBytes > 0) onProgress?.(Math.min(100, Math.round((bytesSent / totalBytes) * 100)));
+      },
+    });
+  } catch {
+    throw new ApiError(
+      'NETWORK_ERROR',
+      'Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại.',
+      0,
+    );
+  } finally {
+    if (copy.exists) copy.delete();
+  }
+  let body: ApiSuccess<T> | ApiErrorBody | null = null;
+  try {
+    body = JSON.parse(result.body);
+  } catch {
+    body = null;
+  }
+  if (body?.success === true) return body.data;
+  if (body?.success === false && body.error) {
+    const { code, message, details } = body.error;
+    throw new ApiError(code, message, result.status, Array.isArray(details) ? details : []);
+  }
+  throw new ApiError('SERVER_001', 'Lỗi hệ thống, vui lòng thử lại sau.', result.status);
+}
 
 /**
  * Tải tệp có kiểm quyền (báo cáo PDF/CSV, tệp di sản) vào bộ nhớ đệm rồi mở bằng ứng dụng của máy, như api.download của web.

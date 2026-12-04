@@ -127,9 +127,7 @@ export const communityApi = {
     }),
   // /media chỉ áp dụng cho PERSON/HERITAGE; bài đăng dùng endpoint riêng trong OpenAPI.
   uploadImage: (postId: string, file: UploadAsset, onProgress?: (percent: number) => void) => {
-    const form = new FormData();
-    form.append('file', { uri: file.uri, name: file.name, type: file.mimeType } as unknown as Blob);
-    return api.upload<Media>(`/posts/${encodeURIComponent(postId)}/media`, form, onProgress);
+    return api.upload<Media>(`/posts/${encodeURIComponent(postId)}/media`, file, {}, onProgress);
   },
 };
 

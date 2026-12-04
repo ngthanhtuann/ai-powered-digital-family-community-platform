@@ -10,7 +10,13 @@ import * as ImagePicker from 'expo-image-picker';
 import { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 import { AdminFamilyPicker } from '../components/AdminFamilyPicker';
-import { EmptyPanel, formatWhen, nextPage, toUploadAsset } from '../components/community-ui';
+import {
+  EmptyPanel,
+  ErrorPanel,
+  formatWhen,
+  nextPage,
+  toUploadAsset,
+} from '../components/community-ui';
 import {
   Checkbox,
   ErrorText,
@@ -288,7 +294,7 @@ export function AnnouncementsScreen({
         <Button title="Đăng thông báo" onPress={() => stack?.navigate('AnnouncementForm', {})} />
       ) : null}
       {query.isPending && scope.familyId ? <Loading label="Đang tải thông báo..." /> : null}
-      <ErrorText error={query.error} />
+      {query.isError ? <ErrorPanel error={query.error} retry={() => query.refetch()} /> : null}
       {!query.isPending && !query.isError && items.length === 0 ? (
         <EmptyPanel message="Chưa có thông báo gia đình." />
       ) : null}
