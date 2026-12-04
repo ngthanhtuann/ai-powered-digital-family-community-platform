@@ -1,7 +1,6 @@
 # Use case: AI: tìm kiếm, trợ lý hỏi đáp, giải thích quan hệ, tóm tắt, gợi ý
 
-> **Người viết:** TV5 (Lê Nhựt) | **Reviewer:** TV3 (PiLo257) | **Task Jira:** SCRUM-34 | **Hạn nộp review:** Thứ Năm 15/10 (Sprint 2)
-> **Trạng thái:** Đã merge vào `develop` (Sprint 2)
+**Người viết:** TV5 (Lê Nhựt) | **Task Jira:** SCRUM-34
 
 ## 1. Phạm vi và Actor
 Module `ai` cung cấp tìm kiếm ngữ nghĩa, hỏi đáp gia phả bằng RAG, giải thích quan hệ, tóm tắt và gợi ý thành viên/tài nguyên. Module sử dụng dữ liệu qua interface của các module `genealogy`, `community` và `heritage`; không SELECT trực tiếp bảng của module khác. Module khác gọi AI qua interface Java `AiGateway`, không gọi REST nội bộ.
@@ -207,7 +206,7 @@ Index: `(session_id, created_at)`; FK nội bộ `session_id` có `ON DELETE RES
 
 Index: `(family_id, source_type, source_id, source_version_hash)` và `(expires_at)`; unique partial index theo khóa cache khi `deleted_at IS NULL`.
 
-> **Gửi TV2 (Trí):** đưa 4 bảng vào ERD tổng. Chú ý `ai_chat_message.session_id` là FK nội bộ; các UUID tham chiếu module khác không tạo FK.
+> 4 bảng này có trong ERD tổng. Chú ý `ai_chat_message.session_id` là FK nội bộ; các UUID tham chiếu module khác không tạo FK.
 
 ## 6. API của module
 Đặc tả chi tiết nằm tại `docs/04-api/openapi/ai.yaml`.

@@ -1,6 +1,6 @@
 # SCRUM-96 [7-11] – High Availability cơ bản
 
-**Người thực hiện:** TV3. **Reviewer:** TV1. **Trạng thái:** Đã chạy đủ 8 ca kiểm thử (TV1 test chéo 14/11/2026: ca khởi động thiếu FE, failover, tự phục hồi, rate limit ở commit `71e0b35`; khởi động đủ 5 dịch vụ, volume, backup/restore, reminder, AI lỗi ở commit `efbf139` với dữ liệu demo giả nạp bằng `docker/seed-demo.ps1` qua Nginx).
+**Người viết:** TV3. **Trạng thái:** Đã chạy đủ 8 ca kiểm thử (14/11/2026: ca khởi động thiếu FE, failover, tự phục hồi, rate limit; khởi động đủ 5 dịch vụ, volume, backup/restore, reminder, AI lỗi với dữ liệu demo giả nạp bằng `docker/seed-demo.ps1` qua Nginx).
 
 ## Phạm vi triển khai
 
@@ -34,7 +34,7 @@ Môi trường đo 14/11/2026: stack HA riêng (`docker compose -p fcha`, cổng
 
 | Ca kiểm thử | Cách chạy | Tiêu chí | Kết quả thực tế | Thời gian phục hồi |
 |---|---|---|---|---|
-| Khởi động | `docker compose -f docker-compose.ha.yml ps` | 5 dịch vụ healthy (DB, 2 BE, nginx, FE) | Đạt: DB, 2 backend, Nginx, frontend đều healthy (lần đo `efbf139`); `seed-demo.ps1` chạy trọn qua Nginx, ghi xen kẽ hai backend | Không áp dụng |
+| Khởi động | `docker compose -f docker-compose.ha.yml ps` | 5 dịch vụ healthy (DB, 2 BE, nginx, FE) | Đạt: DB, 2 backend, Nginx, frontend đều healthy; `seed-demo.ps1` chạy trọn qua Nginx, ghi xen kẽ hai backend | Không áp dụng |
 | Round-robin/failover | Gọi lặp API `/actuator/health` qua Nginx; `docker compose -f docker-compose.ha.yml stop backend-secondary`; gọi tiếp 30 lần | Không có request lỗi khi 1 backend dừng | Đạt: 30/30 HTTP 200 khi đủ 2 backend; 30/30 HTTP 200 sau khi dừng `backend-secondary` | Không gián đoạn |
 | Tự phục hồi khi process chết | Kill tiến trình Java của `backend-primary` từ phía host (xem lệnh dưới); quan sát `docker inspect` | Container tự restart, trở về healthy | Đạt: `RestartCount` 0 → 1; 14/14 request API trong lúc primary chết đều được secondary trả lời | Primary healthy lại sau khoảng 29 giây |
 | Volume | Tạo marker test trong DB và trong `uploads`; `docker compose -f docker-compose.ha.yml down` (KHÔNG `-v`), `up -d`; đọc lại marker | Marker không mất | Đạt: trước và sau `down`/`up` đều 53 người, 6 bài đăng, 11 thông báo; file marker trong `uploads` ghi từ primary, đọc lại được từ secondary; access token cũ vẫn dùng được (HTTP 200) | Cả stack healthy lại trong khoảng 1 phút |
@@ -77,5 +77,3 @@ Kiểm tra volume bằng marker dùng hướng dẫn trong `docs/07-deploy/deplo
 5. **Restart chỉ xử lý tiến trình dừng:** Docker không tự khởi động lại container chỉ vì healthcheck báo `unhealthy`, và `docker compose stop` là dừng chủ động, không phải bài test auto-restart.
 6. **Không bảo đảm mọi POST đang xử lý được chuyển tiếp:** Nginx chỉ retry khi an toàn/chưa gửi request tới upstream; request đang thực thi có thể lỗi khi backend chết và cần người dùng thử lại.
 7. **Quy mô học phần:** chưa có high-availability thật ở nhiều máy. Hướng nâng cấp: PostgreSQL primary/replica + failover, shared object storage, Redis rate-limit, worker lease, Kubernetes/Ingress, backup offsite.
-
-**Chưa thể đánh dấu Done trước khi TV3 đo các kết quả và TV1 test chéo.**

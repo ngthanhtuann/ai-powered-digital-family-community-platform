@@ -1,9 +1,8 @@
 # Use case module Gia phả (Genealogy)
 
-> **Người viết:** TV2 (Nguyễn Minh Trí) | **Reviewer:** TV5 (Lê Nhựt) | **Task Jira:** SCRUM-18 (1-05)
-> **Phiên bản:** 0.4 | **Trạng thái:** Đã merge vào `develop` (Sprint 1) | **Nhánh:** `docs/SCRUM-18-genealogy`
-> **Bám theo:** `docs/01-srs/srs.md` mục 3 (FR-GEN-01 đến FR-GEN-08) và Phụ lục A (phân quyền); `docs/01-srs/privacy.md`; `docs/04-api/conventions.md`; `docs/02-design/architecture.md` mục 7.
-> Mục đánh dấu **[Đã chốt 9/10/2026]** là chỗ SRS chưa quy định rõ, TV2 đề xuất và leader (TV1) đã chốt; báo lại cả nhóm ở họp Sprint 2.
+**Người viết:** TV2 (Nguyễn Minh Trí) | **Task Jira:** SCRUM-18 (1-05)
+
+> Mục đánh dấu **[Đã chốt 9/10/2026]** là chỗ SRS chưa quy định rõ, nhóm đã chốt.
 
 ---
 

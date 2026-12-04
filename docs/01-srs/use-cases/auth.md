@@ -1,8 +1,6 @@
 # Use case: Auth, RBAC, Profile, Admin
 
-> **Người viết:** TV1 (Tuấn Nguyễn Thanh) | **Reviewer:** TV4 (Huy Quốc) | **Task Jira:** SCRUM-26 | **Hạn nộp review:** Thứ Năm 15/10 (Sprint 2)
-> **Trạng thái:** Đã merge vào `develop` (Sprint 2) | **Nhánh:** `docs/SCRUM-26-auth`
-> **Bám theo:** `srs.md` mục 3 (FR-AUTH-01 đến 04, FR-ADM-01 đến 05) và Phụ lục A bản 0.3; `privacy.md`; `04-api/conventions.md`; `02-design/architecture.md`; `03-database/erd.md`; mô tả cập nhật sau Sprint 1 của SCRUM-35, 43, 50, 57, 86, 94 trên Jira. Đặc tả API đầy đủ (request, response mẫu, mã lỗi) ở `docs/04-api/openapi/auth.yaml`.
+**Người viết:** TV1 (Tuấn Nguyễn Thanh) | **Task Jira:** SCRUM-26
 
 ---
 
@@ -10,7 +8,7 @@
 
 Tài liệu này mô tả ba module backend trong `com.familyconnect.modules` (`architecture.md` mục 5): `auth` (đăng ký, đăng nhập, JWT, xác minh thành viên, phân quyền), `user` (hồ sơ) và `admin` (quản lý người dùng, kiểm duyệt, nhật ký, sao lưu, cấu hình). Ba module dùng chung 7 bảng ở mục 5 (đúng danh sách trong `erd.md` mục 3), nên khóa ngoại giữa chúng được phép; các bảng này **không** nối khóa ngoại sang module khác (`architecture.md` mục 7, quyết định 9).
 
-**Phạm vi không gồm:** tạo gia đình, chi họ, hồ sơ thành viên (module Gia phả); nút "Báo cáo bài viết" và việc gỡ bài đăng, bình luận, sự kiện trong chi (module Community, TV3); script sao lưu cụ thể (SCRUM-86).
+**Phạm vi không gồm:** tạo gia đình, chi họ, hồ sơ thành viên (module Gia phả); nút "Báo cáo bài viết" và việc gỡ bài đăng, bình luận, sự kiện trong chi (module Community); script sao lưu cụ thể (SCRUM-86).
 
 **Actor.** Hệ thống chỉ có 4 vai trò (`srs.md` Phụ lục A): `GUEST`, `MEMBER`, `BRANCH_ADMIN`, `SYSTEM_ADMIN`. "Thành viên chưa xác minh" là **trạng thái** của `MEMBER` (chờ trưởng chi duyệt), không phải vai trò riêng.
 
@@ -364,7 +362,7 @@ Mọi API mới phải có một test: người dùng gia đình A gọi dữ li
 | BR-AUTH-12 | **Chủ gia đình.** Khi người dùng thường tạo gia đình (UC-GEN-01 bước 4), module Gia phả gọi `MembershipCommand.assignFamilyOwner(userId, familyId)` trong cùng giao dịch: tạo `member_verification` `APPROVED`, vai trò `BRANCH_ADMIN`, `branch_id` NULL; yêu cầu `PENDING` đang có của người đó chuyển `CANCELLED`. Khi `SYSTEM_ADMIN` tạo gia đình hộ thì không gọi hàm này; trưởng chi được gán sau (UC-AUTH-08). |
 | BR-AUTH-13 | **Khóa và vai trò.** Khóa bắt buộc có lý do và thu hồi mọi refresh token của người đó. Vai trò toàn hệ thống (`user_role`) chỉ gồm `MEMBER` và `SYSTEM_ADMIN`, luôn có `MEMBER`. Không tự khóa mình, không tự thu quyền `SYSTEM_ADMIN` của mình, không khóa hoặc thu quyền quản trị viên hoạt động cuối cùng (`ADM_001`); khi kiểm tra, hệ thống khóa các dòng quản trị đang hoạt động để hai quản trị thao tác cùng lúc không cùng bị khóa. Không thêm `SYSTEM_ADMIN` cho người đang có yêu cầu `PENDING` hoặc `APPROVED` ở một gia đình (`400 VALID_001`, giữ BR-AUTH-08); quản trị hệ thống dùng tài khoản riêng. Chỉ `SYSTEM_ADMIN` đổi vai trò toàn hệ thống (Phụ lục A). |
 | BR-AUTH-14 | **Gán gia đình bởi quản trị.** `PUT /admin/users/{userId}/membership` đặt `APPROVED` với vai trò `MEMBER` hoặc `BRANCH_ADMIN` (kèm `branch_id`) ngay lập tức; bản ghi cũ của người đó (nếu thuộc gia đình khác) chuyển `REMOVED`, yêu cầu `PENDING` chuyển `CANCELLED`; nếu tài khoản đang gắn với `person` của gia đình cũ thì gỡ liên kết qua `GenealogyPort.unlinkAccount` trong cùng giao dịch (giữ quy tắc ở BR-AUTH-11). Gia đình và chi phải tồn tại. |
-| BR-AUTH-15 | **Kiểm duyệt nội dung** (SCRUM-50, Phụ lục A). Có hai tầng: (1) gỡ bài đăng, bình luận, sự kiện của người khác do trưởng chi trong chi mình quản lý và quản trị làm ngay trên bảng tin (thuộc Community); (2) kiểm duyệt toàn hệ thống (hàng đợi báo cáo) chỉ `SYSTEM_ADMIN`, thuộc module này. Bảng lưu báo cáo và nút "Báo cáo bài viết" do module Community (TV3) làm; module admin đọc và xử lý qua interface Java `ContentModerationPort`, không join trực tiếp (quyết định 9). Nội dung bị ẩn bằng cột trạng thái, không xóa cứng. Quyết định áp cho cả nội dung: ẩn hoặc bỏ qua thì mọi báo cáo `PENDING` của cùng nội dung đổi trạng thái theo; hàng đợi hiển thị mỗi nội dung một dòng kèm số lượt báo cáo. Ẩn nhầm thì khôi phục được (`RESTORE_CONTENT`): nội dung hiện lại, báo cáo `HIDDEN` chuyển `DISMISSED`. |
+| BR-AUTH-15 | **Kiểm duyệt nội dung** (SCRUM-50, Phụ lục A). Có hai tầng: (1) gỡ bài đăng, bình luận, sự kiện của người khác do trưởng chi trong chi mình quản lý và quản trị làm ngay trên bảng tin (thuộc Community); (2) kiểm duyệt toàn hệ thống (hàng đợi báo cáo) chỉ `SYSTEM_ADMIN`, thuộc module này. Bảng lưu báo cáo và nút "Báo cáo bài viết" do module Community làm; module admin đọc và xử lý qua interface Java `ContentModerationPort`, không join trực tiếp (quyết định 9). Nội dung bị ẩn bằng cột trạng thái, không xóa cứng. Quyết định áp cho cả nội dung: ẩn hoặc bỏ qua thì mọi báo cáo `PENDING` của cùng nội dung đổi trạng thái theo; hàng đợi hiển thị mỗi nội dung một dòng kèm số lượt báo cáo. Ẩn nhầm thì khôi phục được (`RESTORE_CONTENT`): nội dung hiện lại, báo cáo `HIDDEN` chuyển `DISMISSED`. |
 | BR-AUTH-16 | **Nhật ký kiểm toán** (NFR-11, FR-ADM-03). Mọi module ghi qua interface `AuditLogger` (mục 6.3), không tự ghi bảng `audit_log`: người thực hiện, hành động, đối tượng, địa chỉ IP, thời điểm. Không ghi mật khẩu, token, nội dung câu hỏi AI. Bản ghi chỉ thêm, không có API sửa hay xóa; chỉ `SYSTEM_ADMIN` xem. Danh mục hành động ở mục 6.4. |
 | BR-AUTH-17 | **Sao lưu và khôi phục** (SCRUM-86). Phạm vi: cơ sở dữ liệu PostgreSQL (gồm bảng vector) và thư mục tệp tải lên. Mỗi bản sao lưu là một tệp đặt tên theo ngày giờ trong thư mục `backups/` (nằm ngoài Git), không có bảng riêng. Mỗi lúc chỉ một việc sao lưu hoặc khôi phục (`ADM_003`). Khôi phục bắt buộc gõ `RESTORE`, thu hồi mọi refresh token sau khi xong. Chỉ `SYSTEM_ADMIN` gọi. |
 | BR-AUTH-18 | **Cấu hình hệ thống** (SCRUM-94). Chỉ các khóa đã khởi tạo bằng Flyway (mục 5.3) được đổi giá trị, không tạo hoặc xóa khóa qua API; giá trị đúng kiểu và khoảng cho phép. Module khác đọc qua `SystemConfigQuery` với bộ nhớ đệm tối đa 60 giây. Khóa bí mật (JWT secret, khóa LLM, mật khẩu cơ sở dữ liệu) chỉ ở biến môi trường, không nằm trong `system_config`. |
@@ -381,7 +379,7 @@ Mọi API mới phải có một test: người dùng gia đình A gọi dữ li
 
 ## 5. Thiết kế bảng cơ sở dữ liệu của module
 
-> **Gửi TV2 (Trí) gộp vào ERD tổng (SCRUM-28).** Module này có đúng **7 bảng**, khớp danh sách của TV1 trong `erd.md` mục 3. Quy ước (`architecture.md` mục 7, quyết định 4 và 9): tên bảng `snake_case` số ít (ngoại lệ duy nhất là `users` vì `user` là từ khóa PostgreSQL); khóa chính `id` kiểu `UUID` (`DEFAULT gen_random_uuid()`); thời điểm dùng `TIMESTAMPTZ`; xóa mềm bằng `deleted_at`; bảng nghiệp vụ có thêm `created_by`, `updated_by`; mật khẩu băm BCrypt; schema chỉ đổi qua Flyway.
+> Module này có **10 bảng** (8 bảng nghiệp vụ và 2 bảng đếm kỹ thuật `ha_rate_limit_*`), khớp danh sách trong `erd.md` mục 2. Quy ước (`architecture.md` mục 7, quyết định 4 và 9): tên bảng `snake_case` số ít (ngoại lệ duy nhất là `users` vì `user` là từ khóa PostgreSQL); khóa chính `id` kiểu `UUID` (`DEFAULT gen_random_uuid()`); thời điểm dùng `TIMESTAMPTZ`; xóa mềm bằng `deleted_at`; bảng nghiệp vụ có thêm `created_by`, `updated_by`; mật khẩu băm BCrypt; schema chỉ đổi qua Flyway.
 >
 > **Khóa ngoại (FK) chỉ dùng giữa các bảng của module này.** Cột tham chiếu sang module khác (`family_id`, `branch_id`, `target_id`) chỉ lưu UUID có index, service kiểm tra qua interface Java (mục 6.3).
 >
@@ -399,8 +397,10 @@ Mọi API mới phải có một test: người dùng gia đình A gọi dữ li
 | `member_verification` | Yêu cầu tham gia gia đình và tình trạng thành viên (ai thuộc gia đình nào, chi nào, đã xác minh chưa, vai trò) | Thiết kế ở SCRUM-26; làm cùng SCRUM-35 (Sprint 3) vì module Gia phả (SCRUM-37) cần ngay (mục 8, câu 3) | FK tới `users`; `family_id`, `branch_id` chỉ là UUID |
 | `audit_log` | Nhật ký kiểm toán | SCRUM-57 (Sprint 6) | Không có FK |
 | `system_config` | Tham số cấu hình hệ thống | SCRUM-94 (Sprint 7) | Không có FK |
+| `ha_rate_limit_fixed` | Bộ đếm `RATE_001` cửa sổ cố định (đăng nhập, refresh) dùng chung khi chạy nhiều backend (HA) | SCRUM-96 (migration V22) | Bảng kỹ thuật, không FK, không cột chuẩn |
+| `ha_rate_limit_sliding` | Bộ đếm `RATE_001` cửa sổ trượt 1 giờ (AI chat, tìm kiếm, tóm tắt) dùng chung khi chạy HA | SCRUM-96 (migration V22) | Bảng kỹ thuật, không FK, không cột chuẩn |
 
-Mọi bảng có đủ `created_at`, `updated_at`, `deleted_at`; `users`, `member_verification`, `system_config` thêm `created_by`, `updated_by`. **Ngoại lệ duy nhất:** `audit_log` là bản ghi chỉ thêm nên chỉ có `id` và `created_at` (người thực hiện nằm ở `actor_user_id`).
+Mọi bảng có đủ `created_at`, `updated_at`, `deleted_at`; `users`, `member_verification`, `system_config` thêm `created_by`, `updated_by`. **Ngoại lệ:** `audit_log` là bản ghi chỉ thêm nên chỉ có `id` và `created_at` (người thực hiện nằm ở `actor_user_id`); hai bảng đếm kỹ thuật `ha_rate_limit_fixed`, `ha_rate_limit_sliding` không có cột chuẩn, xóa cứng dòng cũ hơn 1 ngày (`erd.md` mục 1).
 
 ```mermaid
 erDiagram
@@ -545,6 +545,26 @@ Index: `(created_at DESC)`; `(actor_user_id, created_at DESC)`; `(action, create
 
 Index: `UNIQUE (config_key) WHERE deleted_at IS NULL`.
 
+#### Bảng `ha_rate_limit_fixed`
+| Cột | Kiểu | Khóa / Ràng buộc | Mô tả |
+|---|---|---|---|
+| scope | VARCHAR(32) | PK (scope, subject_hash) | Loại giới hạn: `LOGIN`, `REFRESH` |
+| subject_hash | VARCHAR(64) | PK (scope, subject_hash) | SHA-256 hex của chủ thể (IP, hoặc IP và email); không lưu dạng rõ |
+| window_started_at | TIMESTAMPTZ | NOT NULL | Thời điểm bắt đầu cửa sổ hiện tại |
+| request_count | INTEGER | NOT NULL | Số lượt trong cửa sổ |
+
+Chỉ dùng khi bật `HA_SHARED_RATE_LIMITS=true` (SCRUM-96); không có `id` và cột chuẩn, tác vụ mỗi giờ xóa cứng dòng cũ hơn 1 ngày.
+
+#### Bảng `ha_rate_limit_sliding`
+| Cột | Kiểu | Khóa / Ràng buộc | Mô tả |
+|---|---|---|---|
+| id | BIGSERIAL | PK | |
+| scope | VARCHAR(32) | NOT NULL | Loại giới hạn: `CHAT`, `SEARCH`, `SUMMARY` |
+| subject_hash | VARCHAR(64) | NOT NULL | SHA-256 hex của `userId` |
+| called_at | TIMESTAMPTZ | NOT NULL | Thời điểm gọi |
+
+Index: `idx_ha_rate_limit_subject_time (scope, subject_hash, called_at)`. Chỉ thêm và xóa cứng như `ha_rate_limit_fixed`.
+
 ### 5.3 Dữ liệu khởi tạo (Flyway)
 
 **`role`:** `GUEST` (Khách), `MEMBER` (Thành viên), `BRANCH_ADMIN` (Trưởng chi), `SYSTEM_ADMIN` (Quản trị hệ thống).
@@ -570,8 +590,8 @@ Tài khoản `SYSTEM_ADMIN` đầu tiên tạo theo BR-AUTH-20, không đưa và
 
 | Cột | Trỏ tới | Module | Kiểm tra bằng |
 |---|---|---|---|
-| `member_verification.family_id` | `family(id)` | Gia phả (TV2) | `GenealogyPort` (mục 6.3) |
-| `member_verification.branch_id` | `branch(id)` | Gia phả (TV2) | `GenealogyPort` |
+| `member_verification.family_id` | `family(id)` | Gia phả | `GenealogyPort` (mục 6.3) |
+| `member_verification.branch_id` | `branch(id)` | Gia phả | `GenealogyPort` |
 | `audit_log.family_id`, `audit_log.target_id` | tùy `target_type` | nhiều module | Không kiểm tra (chỉ ghi nhận) |
 
 Chiều ngược lại: các cột `person.user_id`, `post.created_by`, `notification.user_id`, `event_participant.user_id`... của module khác trỏ tới `users(id)` bằng UUID thường, không FK (đã ghi trong `genealogy.md` và `community-events.md`).
@@ -685,7 +705,7 @@ public interface SystemConfigQuery {                           // SCRUM-94; bộ
 **b) Cổng ra do auth/admin khai báo, module khác cài đặt:**
 
 ```java
-public interface GenealogyPort {                               // module Gia phả (TV2) cài đặt
+public interface GenealogyPort {                               // module Gia phả cài đặt
     Optional<String> findFamilyName(UUID familyId);            // rỗng nếu không tồn tại
     Optional<String> findBranchName(UUID familyId, UUID branchId);
     Optional<UUID> findBranchFamily(UUID branchId);                // gia đình chứa chi (mã chi khi xin tham gia, BR-AUTH-09)
@@ -700,7 +720,7 @@ public interface AccountContentTransfer {                     // Community, Sự
     void transferContent(UUID fromUserId, UUID toUserId);      // chuyển người tạo nội dung công khai; trùng thì giữ bản của tài khoản mới
 }
 
-public interface ContentModerationPort {                       // module Community (TV3) cài đặt
+public interface ContentModerationPort {                       // module Community cài đặt
     Page<ContentReportView> findReports(ReportStatus status, ContentType type, Pageable pageable);  // mỗi nội dung một dòng, kèm số lượt báo cáo, chủ nội dung
     ContentReportView hideContent(UUID reportId, UUID adminUserId);     // ẩn nội dung; mọi báo cáo PENDING của nội dung -> HIDDEN
     ContentReportView dismissReport(UUID reportId, UUID adminUserId);   // mọi báo cáo PENDING của nội dung -> DISMISSED
@@ -766,7 +786,7 @@ Wireframe các màn dưới đây ở page `02 Auth và Admin` của file Figma 
 
 ## 8. Câu hỏi còn mở
 
-Các mục dưới đây là điểm tài liệu gốc chưa nói rõ; TV1 đã chọn cách đơn giản nhất (ghi trong ngoặc) để làm tiếp, nhóm xác nhận ở họp Sprint 2.
+Các mục dưới đây là điểm tài liệu gốc chưa nói rõ; nhóm chọn cách đơn giản nhất (ghi trong ngoặc).
 
 - [x] **1. Quên mật khẩu qua email.** Khung sườn ghi "Đổi mật khẩu / quên mật khẩu", nhưng SRS và Jira không có hạ tầng gửi email (SMTP) hay bảng mã đặt lại. (Bản này chỉ làm đổi mật khẩu khi đã đăng nhập; nếu cần quên mật khẩu thì phải thêm dịch vụ email và 1 bảng.) **Cập nhật 23/11/2026 (SCRUM-139):** đã làm bằng mã dùng một lần do trưởng họ hoặc quản trị cấp (UC-AUTH-15), không cần email.
 - [ ] **2. Người xin tham gia biết mã gia đình bằng cách nào?** Module Gia phả không có API tìm hoặc liệt kê gia đình (cố ý, để không lộ dòng họ). (Người xin nhập mã gia đình hoặc mã chi do người thân, trưởng họ hoặc trưởng chi cung cấp. Đã chốt 3/11/2026 theo SCRUM-100: trang Duyệt yêu cầu tham gia hiện mã gia đình và mã chi kèm nút sao chép.)

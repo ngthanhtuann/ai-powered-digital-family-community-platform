@@ -1,9 +1,7 @@
 # TÀI LIỆU ĐẶC TẢ MODULE: HERITAGE, DIRECTORY, DASHBOARD
 
-> **Người viết:** TV4 (Huy Quốc) | **Reviewer:** TV1 (Nguyễn Thanh Tuấn) | **Task Jira:** SCRUM-22
-> **Trạng thái:** Đã merge vào `develop` (Sprint 1) | **Phiên bản:** 0.3 (thêm UC-DSH-03 xuất PDF, tham số `familyId` cho quản trị, sửa lọc theo chi; 18/10/2026)
+**Người viết:** TV4 (Huy Quốc) | **Task Jira:** SCRUM-22
 
-**Nhánh Git:** docs/SCRUM-22-heritage-directory-dashboard
 **Gói backend:** com.familyconnect.modules.heritage, com.familyconnect.modules.directory, com.familyconnect.modules.dashboard
 
 ## 1. YÊU CẦU CHỨC NĂNG (FR)

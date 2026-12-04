@@ -1,6 +1,6 @@
 # Wireframe và link Figma
 
-> Mỗi người vẽ màn hình của module mình theo design system của TV5, có cả bản **mobile (điện thoại)**. Chỉ dán link Figma (quyền xem hoặc comment), **không xuất ảnh wireframe vào repo**; muốn xem thì mở link.
+> Mỗi người vẽ màn hình của module mình theo design system, có cả bản **mobile (điện thoại)**. Chỉ dán link Figma (quyền xem hoặc comment), **không xuất ảnh wireframe vào repo**; muốn xem thì mở link.
 
 ## File Figma chung
 
@@ -32,8 +32,8 @@ Màu và chữ dùng biến (collection `Color`, `Size`) và style có sẵn tro
 
 Trang bìa: [00 Cover](https://www.figma.com/design/LDT41oUdTnmwaUugJlvrLK/Java?node-id=4-57). Nháp: [99 Nháp](https://www.figma.com/design/LDT41oUdTnmwaUugJlvrLK/Java?node-id=3-4).
 
-File cũ của TV5 ([Untitled](https://www.figma.com/design/tblrnrxE2SZWtuI3SNPOxp/Untitled?node-id=0-1)) không dùng nữa; nội dung đã chép sang page `01 Design system` và sửa màu theo `design-system.md`.
+File cũ ([Untitled](https://www.figma.com/design/tblrnrxE2SZWtuI3SNPOxp/Untitled?node-id=0-1)) không dùng nữa; nội dung đã chép sang page `01 Design system` và sửa màu theo `design-system.md`.
 
 ## Không lưu ảnh wireframe
 
-Figma là nguồn duy nhất của wireframe. Không xuất ảnh khung vào `docs/images/` để tránh ảnh cũ lệch với Figma và làm repo nặng. Người ngoài nhóm mở link với quyền xem. Ảnh chụp màn hình cho báo cáo cuối kỳ lấy từ ứng dụng thật (`report-outline.md` mục 4).
+Figma là nguồn duy nhất của wireframe. Không xuất ảnh khung vào `docs/images/` để tránh ảnh cũ lệch với Figma và làm repo nặng. Người ngoài nhóm mở link với quyền xem. Ảnh chụp màn hình cho báo cáo cuối kỳ lấy từ ứng dụng thật.

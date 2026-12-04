@@ -1,7 +1,8 @@
 # Từ điển dữ liệu
 
-> **Người tổng hợp:** TV2 (Nguyễn Minh Trí) | **Reviewer:** TV5 (Lê Nhựt) | **Task Jira:** SCRUM-28 (2-03) | **Phiên bản:** 0.5 (khớp ERD v0.7, 32 bảng; thêm 2 bảng `ha_rate_limit_*` của SCRUM-96)
-> Nguồn: `genealogy.md` (TV2, bản 14/10), `community-events.md` (TV3, đã merge, có `content_report`), `heritage-directory-dashboard.md` (TV4), `auth.md` mục 5 (TV1, đã merge PR #31; quy tắc cột người thực hiện theo PR #42), `ai.md` mục 5 (TV5, đã merge PR #35).
+**Người viết:** TV2 (Nguyễn Minh Trí) | **Task Jira:** SCRUM-28 (2-03)
+
+> Nguồn: `genealogy.md`, `community-events.md` (có `content_report`), `heritage-directory-dashboard.md`, `auth.md` mục 5 (quy tắc cột người thực hiện theo `architecture.md` quyết định 4), `ai.md` mục 5.
 > Mỗi bảng một khối. Quy ước: khóa chính UUID; `TIMESTAMPTZ`; xóa mềm `deleted_at`; khóa ngoại chỉ trong cùng module; cột "tham chiếu logic" chỉ lưu UUID có index, service kiểm tra.
 
 ## Auth và quản trị (auth, admin)
@@ -292,6 +293,8 @@ Người sở hữu: **TV2 Trí**
 | created_at | TIMESTAMPTZ | NOT NULL DEFAULT now() | Thời gian tạo |
 | updated_at | TIMESTAMPTZ | NOT NULL DEFAULT now() | Thời gian cập nhật |
 | deleted_at | TIMESTAMPTZ | NULL | Xóa mềm |
+
+**Ràng buộc bổ sung:** UNIQUE (person_id) WHERE status = 'PENDING' AND deleted_at IS NULL (mỗi người chỉ một báo mất đang chờ, V27). Chỉ mục (family_id) WHERE deleted_at IS NULL.
 
 ### `marriage`
 

@@ -38,7 +38,7 @@ Ngày lập: 29/10/2026; đo với Gemini thật ngày 15/11/2026 (SCRUM-105). C
 
 ### Kết quả đo 15/11/2026 (SCRUM-105)
 
-Đo với khóa Gemini thật trên stack Docker riêng (`develop` tại `845865b`), `node scripts/eval-semantic-search.mjs`, mỗi ngưỡng chạy một lần trên gia đình giả mới:
+Đo với khóa Gemini thật trên stack Docker riêng (`develop`), `node scripts/eval-semantic-search.mjs`, mỗi ngưỡng chạy một lần trên gia đình giả mới:
 
 | Ngưỡng `ai.search.minimum-score` | Đúng | Ghi chú |
 |---|---|---|
