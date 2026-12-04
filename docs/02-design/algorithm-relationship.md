@@ -1,8 +1,6 @@
 # Đặc tả thuật toán xác định quan hệ họ hàng ("A là gì của B")
 
-> **Người viết:** TV2 (Nguyễn Minh Trí) | **Reviewer:** TV1 (Nguyễn Thanh Tuấn) | **Task Jira:** SCRUM-19 (1-06) | **Trạng thái:** Đã merge vào `develop` (Sprint 1)
-> **Phiên bản:** 0.3 (đã sửa theo review lần 2 của TV1) | **Nhánh:** `docs/SCRUM-19-relationship-algorithm`
-> **Liên quan:** FR-GEN-07, FR-GEN-08, FR-AI-03 | UC-GEN-07 «include» UC-GEN-08 | API `GET /relationships?personA=&personB=` | bảng `parent_child`, `person`, `marriage`
+**Người viết:** TV2 (Nguyễn Minh Trí) | **Task Jira:** SCRUM-19 (1-06)
 
 ---
 
@@ -464,7 +462,7 @@ Ca kiểm thử #49 và #50 dùng bộ dữ liệu này (mục 7).
 
 ## 7. Bảng ca kiểm thử mẫu (53 ca)
 
-Cột "(a, b)" là giá trị trung gian mà thuật toán phải tính ra. Kết quả đọc theo hướng **"A là gì của B"**. Các ca #1 đến #48 chạy trên gia phả mục 6.2, ca #49 và #50 chạy trên bộ dữ liệu phụ 6.3, ba ca cuối kiểm tra tầng API. Bảng này được kiểm chứng bằng bản cài đặt thử của thuật toán v0.2 (có tách `bloodRelation` khỏi `extension`) trên đúng dữ liệu đã nêu; riêng ba ca API cần TV5 kiểm tra ở tầng controller.
+Cột "(a, b)" là giá trị trung gian mà thuật toán phải tính ra. Kết quả đọc theo hướng **"A là gì của B"**. Các ca #1 đến #48 chạy trên gia phả mục 6.2, ca #49 và #50 chạy trên bộ dữ liệu phụ 6.3, ba ca cuối kiểm tra tầng API. Bảng này được kiểm chứng bằng bản cài đặt thử của thuật toán v0.2 (có tách `bloodRelation` khỏi `extension`) trên đúng dữ liệu đã nêu; riêng ba ca API kiểm tra ở tầng controller.
 
 | # | A | B | (a, b) | Kết quả mong đợi | Mục đích |
 |---|---|---|---|---|---|
@@ -525,7 +523,7 @@ Cột "(a, b)" là giá trị trung gian mà thuật toán phải tính ra. Kế
 
 **Phân bố:** quan hệ trực hệ (cha mẹ, con, ông bà, cháu, cố, chắt, kể cả cùng một người) 15 ca; anh chị em (ruột, cùng cha hoặc cùng mẹ, nuôi, OTHER, thiếu tuổi) 9 ca; bác, chú, cô, cậu, dì 5 ca; cháu của anh chị em B 1 ca; anh em họ 6 ca; không có quan hệ và họ xa chưa hỗ trợ 6 ca; vợ chồng và lớp mở rộng 8 ca; lỗi ở tầng API 3 ca.
 
-### 7.1. Ghi chú cho người viết test (TV5)
+### 7.1. Ghi chú cho người viết test
 - Đưa dữ liệu mục 6.2 và 6.3 vào script SQL seed riêng để test tích hợp. Chú ý thứ tự: tạo `person`, `parent_child`, rồi `marriage` đúng trạng thái, vì BR-GEN-07 chỉ cho một hôn nhân `MARRIED` tại một thời điểm.
 - Mỗi dòng bảng có thể thành một ca JUnit (đầu vào là hai id, đầu ra so sánh `supported`, `relation`, `stepsFromA`, `stepsFromB`, `commonAncestorId`).
 - Cần thêm ca **đảo chiều** (đổi A và B) cho từng cặp, kỳ vọng tên đối xứng (ví dụ cha và con).

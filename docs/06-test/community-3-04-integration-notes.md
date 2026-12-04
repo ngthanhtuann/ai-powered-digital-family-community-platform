@@ -1,7 +1,6 @@
-# [3-04] Ghi chú bàn giao BE + FE (TV3 → TV1)
+# [3-04] Ghi chú bàn giao BE + FE
 
-> Cập nhật 24/10/2026 theo trạng thái trên `develop` (commit `d2f6f7d`), sau khi PR #55 được review và merge.
-> Bản trước của ghi chú này viết khi PR còn WIP (chưa có Auth, Genealogy; migration tạm `V3`); các mục đó đã xử lý như bên dưới.
+> Cập nhật 24/10/2026 theo trạng thái trên `develop`.
 
 ## Phạm vi đã có trên develop
 
@@ -13,7 +12,7 @@
 
 ## Đã kiểm tra
 
-- `mvn -B verify` trên `develop` `d2f6f7d`: 124/124 test qua (gồm `CommunityServiceTest`, `CommunityControllerTest`, `ModulePlatformAdapterTest`).
+- `mvn -B verify` trên `develop`: 124/124 test qua (gồm `CommunityServiceTest`, `CommunityControllerTest`, `ModulePlatformAdapterTest`).
 - Frontend: `npm run lint`, `npx tsc --noEmit`, `npm run build` qua.
 - Test case API trong `community-posts-3-04.md`: 15/15 Đạt (chạy 24/10/2026 trên backend thật với PostgreSQL pgvector, dữ liệu giả).
 

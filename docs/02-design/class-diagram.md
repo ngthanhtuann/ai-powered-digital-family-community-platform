@@ -1,7 +1,6 @@
 # Sơ đồ lớp (Class Diagram)
 
-> **Người viết:** TV1 (Tuấn) | **Reviewer:** chưa phân công | **Task Jira:** chưa có
-> **Trạng thái:** Bản nháp, chưa review
+**Người viết:** TV1 (Tuấn)
 
 Sơ đồ lớp mức thực thể (lớp dữ liệu) của từng module, dùng cho phần thiết kế cơ sở dữ liệu cùng với ERD (`../03-database/erd.md`) và từ điển dữ liệu (`../03-database/data-dictionary.md`). Mỗi module một sơ đồ để sơ đồ không quá rối.
 

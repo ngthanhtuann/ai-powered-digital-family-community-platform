@@ -1,9 +1,9 @@
 # Test case [3-04] — Bài đăng, bình luận, reaction (BE + FE)
 
-> Người thực hiện: TV3 | Reviewer/test chéo: TV1. Bám `test-case-template.md`,
+> Người viết: TV3. Bám `test-case-template.md`,
 > `community-events.md`, `community-events.yaml`, `srs.md` Phụ lục A.
-> Kết quả thực tế để trống; chỉ điền `Đạt` khi TV1 thực sự chạy.
-> **Lần chạy 24/10/2026** (TV1): 15 test case API chạy trên backend `develop` commit `d2f6f7d`, PostgreSQL pgvector, dữ liệu giả; gia đình tạo qua `POST /families`, tư cách thành viên thêm trực tiếp vào `member_verification` vì `/join-requests` thuộc SCRUM-57. Test case giao diện chưa chạy lại.
+> Kết quả thực tế để trống; chỉ điền `Đạt` khi thực sự chạy.
+> **Lần chạy 24/10/2026**: 15 test case API chạy trên backend `develop`, PostgreSQL pgvector, dữ liệu giả; gia đình tạo qua `POST /families`, tư cách thành viên thêm trực tiếp vào `member_verification` vì `/join-requests` thuộc SCRUM-57. Test case giao diện chưa chạy lại.
 
 | ID | Module | Mô tả | Tiền điều kiện | Bước thực hiện | Kết quả mong đợi | Kết quả thực tế | Trạng thái | Mã FR |
 |---|---|---|---|---|---|---|---|---|

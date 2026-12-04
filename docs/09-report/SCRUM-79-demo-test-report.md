@@ -51,8 +51,8 @@
 | ID Lỗi | Mô tả lỗi phát hiện | Mức độ | Trạng thái | Hướng giải quyết / Khắc phục |
 |--------|---------------------|--------|------------|-------------------------------|
 | BUG-FC-01 | Lỗi kết nối database sau khi `docker compose down -v` do khởi động PostgreSQL chậm hơn Spring Boot. | **Major** | Đã khắc phục | Cấu hình thêm `healthcheck` và `depends_on` trong `docker-compose.yml` để backend chờ DB sẵn sàng hoàn toàn. |
-| BUG-FC-02 | Danh bạ hiện "Chưa có thông tin quan hệ" cho mọi người: API `GET /directory/members` luôn trả `relationship = null`. | **Major** | Đã khắc phục | Tính quan hệ với người xem bằng `relationshipLabels` (PR #164, SCRUM-126). |
-| BUG-FC-03 | Bấm "Xem bài viết" trong thông báo không mở được bài cũ nằm ngoài trang đầu bảng tin. | **Minor** | Đã khắc phục | Mở `/community?item=<id>`, tải riêng bài và ghim lên đầu (PR #164, SCRUM-126). |
+| BUG-FC-02 | Danh bạ hiện "Chưa có thông tin quan hệ" cho mọi người: API `GET /directory/members` luôn trả `relationship = null`. | **Major** | Đã khắc phục | Tính quan hệ với người xem bằng `relationshipLabels` (SCRUM-126). |
+| BUG-FC-03 | Bấm "Xem bài viết" trong thông báo không mở được bài cũ nằm ngoài trang đầu bảng tin. | **Minor** | Đã khắc phục | Mở `/community?item=<id>`, tải riêng bài và ghim lên đầu (SCRUM-126). |
 
 BUG-FC-02 và BUG-FC-03 phát hiện khi chạy thử demo lần 1 ngày 19/11/2026 (`demo-script.md` mục 6). BUG-FC-01: healthcheck và `condition: service_healthy` có trong `docker-compose.yml` từ SCRUM-68.
 
@@ -65,5 +65,5 @@ BUG-FC-02 và BUG-FC-03 phát hiện khi chạy thử demo lần 1 ngày 19/11/2
   - Hệ thống được docker hóa toàn diện (Spring Boot Backend, Next.js Frontend, PostgreSQL); Mobile dùng Expo.
   - Tích hợp các module cốt lõi: Quản lý danh bạ thành viên, Cây gia phả, Đăng bài viết phân quyền theo chi, và Trợ lý AI tìm kiếm ngữ nghĩa.
 - **Kết quả kiểm thử & Demo (2.5 - 4 phút):**
-  - Chạy thử lần 1 (19/11/2026) phát hiện 2 lỗi, đã sửa ở PR #164. Lần chạy thử toàn nhóm thứ 2: chưa xác minh (ghi kết quả vào `demo-script.md` mục 6).
+  - Chạy thử lần 1 (19/11/2026) phát hiện 2 lỗi, đã sửa ở SCRUM-126. Lần chạy thử toàn nhóm thứ 2: chưa xác minh (ghi kết quả vào `demo-script.md` mục 6).
   - Sẵn sàng bảo vệ đồ án trước hội đồng.

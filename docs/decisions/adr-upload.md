@@ -62,9 +62,9 @@ Theo `docs/04-api/conventions.md` mục 7.3:
 - Request upload sử dụng `multipart/form-data`, trường tệp tên `file`.
 - Tổng dung lượng tệp trong một request tối đa 10 MB.
 - Spring cấu hình `max-request-size` là **11 MB** để chừa phần đầu multipart.
-- Spring cấu hình `max-file-size` là **10 MB** (bằng giới hạn PDF của Heritage). Giới hạn 5 MB của ảnh do code kiểm tra theo loại tệp. Nếu đặt `max-file-size` 5 MB thì Spring chặn luôn PDF hợp lệ từ 5 đến 10 MB (lỗi tìm thấy khi demo, đã sửa ở spike commit `cec4ab7`; kiểm lại ở mục 7, dòng 4b).
-- Khi Spring chặn request vượt cỡ (`MaxUploadSizeExceededException`), backend vẫn phải trả đúng chuẩn lỗi `413 FILE_001` (`success:false, error:{code,message,details}`), không để body rỗng (spike dùng `@RestControllerAdvice` bắt lỗi này, commit `cec4ab7`; kiểm lại ở mục 7, dòng 4c).
-- Nginx cấu hình `client_max_body_size 11m` để request hợp lệ không bị Nginx chặn trước khi đến backend; phối hợp TV4 khi cấu hình Docker/Nginx.
+- Spring cấu hình `max-file-size` là **10 MB** (bằng giới hạn PDF của Heritage). Giới hạn 5 MB của ảnh do code kiểm tra theo loại tệp. Nếu đặt `max-file-size` 5 MB thì Spring chặn luôn PDF hợp lệ từ 5 đến 10 MB (lỗi tìm thấy khi demo, đã sửa ở spike; kiểm lại ở mục 7, dòng 4b).
+- Khi Spring chặn request vượt cỡ (`MaxUploadSizeExceededException`), backend vẫn phải trả đúng chuẩn lỗi `413 FILE_001` (`success:false, error:{code,message,details}`), không để body rỗng (spike dùng `@RestControllerAdvice` bắt lỗi này; kiểm lại ở mục 7, dòng 4c).
+- Nginx cấu hình `client_max_body_size 11m` để request hợp lệ không bị Nginx chặn trước khi đến backend.
 - Tệp vượt giới hạn trả HTTP `413` với mã `FILE_001`.
 - Định dạng không được hỗ trợ trả HTTP `415` với mã `FILE_002`.
 - Tên tệp lưu trữ (`storage_key`) được sinh bằng UUID.
@@ -101,11 +101,11 @@ Không xóa vật lý ngay trong luồng request thông thường. Tác vụ d�
 
 Volume `uploads` phải được sao lưu cùng thời điểm với cơ sở dữ liệu PostgreSQL để tránh tình trạng bản ghi database và tệp vật lý không đồng bộ.
 
-Cách sao lưu và khôi phục volume `uploads` cùng cơ sở dữ liệu ghi vào `docs/07-deploy/deploy.md` ở task SCRUM-68, SCRUM-77 (TV4, Sprint 7-8, mục backup/restore).
+Cách sao lưu và khôi phục volume `uploads` cùng cơ sở dữ liệu ghi vào `docs/07-deploy/deploy.md` ở task SCRUM-68, SCRUM-77 (Sprint 7-8, mục backup/restore).
 
 ## 7. Kết quả demo và kiểm thử
 
-Chạy ngày 17/10/2026 trên nhánh `spike/SCRUM-31-upload-storage` (commit `cec4ab7`, đã sửa `max-file-size` và lỗi `413 FILE_001` sau lần chạy đầu ở `8e6c8be`) bằng `docker compose up --build`: container `db` (pgvector:pg16) và `backend`, volume `uploads` mount vào `/var/lib/familyconnect/media`. Bằng chứng: ảnh `../images/adr-upload-demo.png` (lệnh `curl`, `docker exec` và kết quả thật).
+Chạy ngày 17/10/2026 trên nhánh `spike/SCRUM-31-upload-storage` (đã sửa `max-file-size` và lỗi `413 FILE_001` sau lần chạy đầu) bằng `docker compose up --build`: container `db` (pgvector:pg16) và `backend`, volume `uploads` mount vào `/var/lib/familyconnect/media`. Bằng chứng: ảnh `../images/adr-upload-demo.png` (lệnh `curl`, `docker exec` và kết quả thật).
 
 ![Kết quả demo upload](../images/adr-upload-demo.png)
 
@@ -125,7 +125,7 @@ Chạy ngày 17/10/2026 trên nhánh `spike/SCRUM-31-upload-storage` (commit `ce
 | 9 | Kiểm tra quyền khi tải tệp (`403 PERM_001`) | Không kiểm được: spike để `anyRequest().permitAll()`, chưa có đăng nhập | Chưa xác minh |
 | 10 | Bản ghi đã xóa mềm trả `404` | Không kiểm được: spike chưa có bảng `media` và chức năng xóa | Chưa xác minh |
 
-Kết luận: phương án Docker named volume lưu và tải được ảnh, PDF; tệp giữ lại khi tạo lại container; nhận diện định dạng theo nội dung tệp và đặt tên UUID đúng quy ước (10 PASS). Lần chạy đầu (`8e6c8be`) dòng 4a, 4b bị FAIL do cấu hình spike; đã sửa theo mục 5.1 và chạy lại đạt. Lỗi 8b cho thấy metadata bắt buộc lưu ở bảng `media` (như mục 5.1, 5.3), không giữ trong bộ nhớ. Dòng 9, 10 kiểm ở task Media chính thức, khi đã có xác thực (SCRUM-35) và bảng `media`.
+Kết luận: phương án Docker named volume lưu và tải được ảnh, PDF; tệp giữ lại khi tạo lại container; nhận diện định dạng theo nội dung tệp và đặt tên UUID đúng quy ước (10 PASS). Lần chạy đầu dòng 4a, 4b bị FAIL do cấu hình spike; đã sửa theo mục 5.1 và chạy lại đạt. Lỗi 8b cho thấy metadata bắt buộc lưu ở bảng `media` (như mục 5.1, 5.3), không giữ trong bộ nhớ. Dòng 9, 10 kiểm ở task Media chính thức, khi đã có xác thực (SCRUM-35) và bảng `media`.
 
 ## 8. Tài liệu tham chiếu
 

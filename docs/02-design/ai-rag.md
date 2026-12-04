@@ -1,7 +1,6 @@
 # Thiết kế AI và RAG
 
-> **Người viết:** TV5 (Lê Nhựt) | **Reviewer:** TV3 (PiLo257) | **Task Jira:** SCRUM-34 | **Hạn nộp review:** Thứ Năm 15/10 (Sprint 2); spike: SCRUM-24 hạn Thứ Tư 7/10
-> **Trạng thái:** Đã merge vào `develop` (Sprint 2)
+**Người viết:** TV5 (Lê Nhựt) | **Task Jira:** SCRUM-34
 
 ## 1. Kết quả spike (SCRUM-24)
 Xem `docs/decisions/adr-ai-spike.md`.

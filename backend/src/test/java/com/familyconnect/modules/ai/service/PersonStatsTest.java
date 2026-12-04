@@ -22,7 +22,7 @@ class PersonStatsTest {
         assertFalse(query.hasFilter());
     }
 
-    /** PR #175 trả tổng số cho các câu này; giờ phải để LLM phân tích bộ lọc hoặc trả lời "không tìm thấy". */
+    /** Bản trước trả tổng số cho các câu này; giờ phải để LLM phân tích bộ lọc hoặc trả lời "không tìm thấy". */
     @ParameterizedTest
     @ValueSource(strings = {"Dòng họ có bao nhiêu người đã mất?", "Gia đình có bao nhiêu người con?",
             "Dòng họ có bao nhiêu người sống ở Hà Nội?", "Dòng họ có bao nhiêu người làm bác sĩ?",

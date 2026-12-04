@@ -4,7 +4,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * Cổng ra do module auth khai báo, module Gia phả (TV2, SCRUM-37) cài đặt (auth.md mục 6.3b).
+ * Cổng ra do module auth khai báo, module Gia phả (SCRUM-37) cài đặt (auth.md mục 6.3b).
  * Khi chưa có bản cài đặt, auth vẫn chạy nhưng không hiện được tên gia đình, tên chi.
  */
 public interface GenealogyPort {

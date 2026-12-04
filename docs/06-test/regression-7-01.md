@@ -1,10 +1,8 @@
 # [7-01] Báo cáo kiểm thử hồi quy toàn hệ thống
 
-**Người làm:** TV1 Tuấn
+**Người viết:** TV1 Tuấn
 
-**Reviewer:** TV4
-
-**Nhánh chuẩn đối chiếu:** `develop` tại `b1e8294` (12/11/2026, sau khi merge PR #113, #114, #115)
+**Nhánh chuẩn đối chiếu:** `develop` (12/11/2026)
 **Phạm vi:** toàn bộ backend, web, mobile; luồng xuyên module; các nhóm test bắt buộc ở `test-plan.md` mục 3.
 
 > Trạng thái chỉ ghi "Đạt" khi đã chạy và có kết quả. Phần chưa chạy ghi "Chưa xác minh".
@@ -26,7 +24,7 @@
 
 - Máy: laptop Windows 11, Docker Desktop 29.1.3.
 - Test tự động backend: PostgreSQL `pgvector/pgvector:pg16` tạm, cơ sở dữ liệu trống.
-- Kiểm thử API: stack `docker compose` riêng (`-p fcseed`, cổng 18080), image backend build từ `develop` `b1e8294`, cơ sở dữ liệu trống. Không có `GEMINI_API_KEY` nên AI trả 503 `AI_001`, đúng thiết kế (NFR-08).
+- Kiểm thử API: stack `docker compose` riêng (`-p fcseed`, cổng 18080), image backend build từ `develop`, cơ sở dữ liệu trống. Không có `GEMINI_API_KEY` nên AI trả 503 `AI_001`, đúng thiết kế (NFR-08).
 
 ## 3. Test tự động
 
@@ -132,15 +130,15 @@ Cả 46 FR trong `srs.md` đều là Must. Cột "Test" ghi lớp test backend (
 | FR-ADM-01, 02 Người dùng, kiểm duyệt | `AdminApiIntegrationTest`, `AdminConcurrencyIntegrationTest`; ADM-01, 02 | Đạt |
 | FR-ADM-03 Nhật ký kiểm toán | `AdminApiIntegrationTest`; NFR-11 | Đạt |
 | FR-ADM-04 Sao lưu, khôi phục | `BackupServiceTest` | Đạt |
-| FR-ADM-05 Cấu hình hệ thống | `SystemConfigApiIntegrationTest` trong PR #116 (431/431 đạt) | Đạt trên PR #116, chưa vào `develop` |
+| FR-ADM-05 Cấu hình hệ thống | `SystemConfigApiIntegrationTest` (431/431 đạt) | Đạt trên nhánh SCRUM-94, chưa vào `develop` |
 
-**Kết luận mục 7 của test-plan:** 43/46 FR có test đạt; FR-ADM-05 chờ merge PR #116; FR-AI-05 và phần PDF của FR-DSH-05 chưa có vì task SCRUM-70, SCRUM-95 chưa làm.
+**Kết luận mục 7 của test-plan:** 43/46 FR có test đạt; FR-ADM-05 chờ merge SCRUM-94; FR-AI-05 và phần PDF của FR-DSH-05 chưa có vì task SCRUM-70, SCRUM-95 chưa làm.
 
 ## 5. Bug
 
 | Mã | Mô tả | Mức độ | Trạng thái |
 |---|---|---|---|
-| SCRUM-102 | [Gia phả] Tìm thành viên theo họ tên (`GET /families/{id}/persons?q=`) không khớp khi gõ không dấu; Danh bạ và Admin đã hỗ trợ (`unaccent`) | Minor | To Do, giao TV2 (subtask của SCRUM-66) |
+| SCRUM-102 | [Gia phả] Tìm thành viên theo họ tên (`GET /families/{id}/persons?q=`) không khớp khi gõ không dấu; Danh bạ và Admin đã hỗ trợ (`unaccent`) | Minor | To Do (subtask của SCRUM-66) |
 
 Lần chạy đầu của kịch bản có 1 ca không đạt (IDOR-04 trả 404). Nguyên nhân nằm ở **kịch bản**: ca xóa bài chạy trước nên ảnh không còn. Sau khi sửa kịch bản, ca này trả 403 `PERM_001` đúng mong đợi. Không phải lỗi hệ thống nên không tạo bug.
 
@@ -152,7 +150,7 @@ Lần chạy đầu của kịch bản có 1 ca không đạt (IDOR-04 trả 404
 | AI với LLM thật (trả lời đúng, "không tìm thấy", chỉ dữ liệu gia đình người hỏi) | Máy thử chưa có `GEMINI_API_KEY` | Đo trong SCRUM-69 (đánh giá AI) |
 | FR-AI-05, PDF của FR-DSH-05 | SCRUM-70, SCRUM-95 chưa làm | Viết test khi hai task này xong |
 | NFR-09 (`docker compose up` máy sạch), NFR-10 (2 bản backend) | Thuộc SCRUM-68, 77, 96, chưa làm | Hồi quy lại sau khi các task này merge |
-| PR #116 (SCRUM-94, cấu hình hệ thống) | Chưa merge vào `develop` lúc chạy | Đã có test riêng: 431/431 đạt. Chạy lại kịch bản này sau khi merge |
+| SCRUM-94 (cấu hình hệ thống) | Chưa merge vào `develop` lúc chạy | Đã có test riêng: 431/431 đạt. Chạy lại kịch bản này sau khi merge |
 
 ## 7. Code freeze
 

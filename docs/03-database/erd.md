@@ -1,8 +1,7 @@
 # ERD tổng hợp và quy ước đặt tên CSDL
 
-> **Người viết:** TV2 (Nguyễn Minh Trí) | **Reviewer:** TV5 (Lê Nhựt) | **Task Jira:** SCRUM-28
-> **Phiên bản:** v0.11 (28/11/2026), khớp migration V1 đến V28: 34 bảng, 23 khóa ngoại trong module. Lịch sử các bản trước xem Git. | **Trạng thái:** Đã đóng băng từ 18/10/2026 (mục 7), thay đổi sau đó chỉ qua Flyway.
-> **File kèm theo:** `erd.dbml`, `erd.dot`, `data-dictionary.md` (cùng thư mục); ảnh trong `../images/`: `erd.png`, `erd.svg`, `erd-full.drawio.png`, `erd-full.svg` và 5 ảnh `erd-<module>.drawio.png` (mở bằng draw.io để sửa). Sửa thì ghi đè file cũ và tăng số phiên bản.
+**Người viết:** TV2 (Nguyễn Minh Trí) | **Task Jira:** SCRUM-28
+
 ---
 
 ## 1. Quy ước bắt buộc
@@ -21,7 +20,7 @@
 | Ngoại lệ cột chuẩn | `ha_rate_limit_fixed`, `ha_rate_limit_sliding` (SCRUM-96) là bộ đếm kỹ thuật: không có cột chuẩn, không xóa mềm, xóa cứng dòng cũ hơn 1 ngày. `audit_log` là bảng chỉ thêm: chỉ có `id`, `created_at` (không `updated_at`, `deleted_at`; người thực hiện ở `actor_user_id`). `role`, `user_role`, `refresh_token` là bảng danh mục hoặc bảng kỹ thuật: không có `created_by`, `updated_by` (`auth.md` mục 5.1) |
 | `created_by` được NULL | Khi bản ghi do hệ thống, tác vụ nền hoặc người chưa đăng nhập tạo: `notification`, 4 bảng `ai_*`, `users` (tự đăng ký), `member_verification`, `system_config` |
 | `UNIQUE` với xóa mềm | Thêm `WHERE deleted_at IS NULL` |
-| Sau khi đóng băng | Chỉ qua **Flyway migration** và báo cả nhóm |
+| Sau khi đóng băng | Chỉ qua **Flyway migration** |
 | Đặt tên chỉ mục (đề xuất) | `idx_<bảng>_<cột>`, ràng buộc duy nhất `uq_<bảng>_<cột>` |
 
 ## 2. Danh sách bảng, người sở hữu, trạng thái
@@ -58,10 +57,10 @@
 | Di sản, danh bạ (heritage, directory) | TV4 Huy Quốc | `outstanding_member` | Đầy đủ |
 | Di sản, danh bạ (heritage, directory) | TV4 Huy Quốc | `profession_profile` | Đầy đủ |
 | Di sản, danh bạ (heritage, directory) | TV4 Huy Quốc | `education_profile` | Đầy đủ |
-| AI | TV5 Lê Nhựt | `ai_embedding_chunk` | Đầy đủ (theo `ai.md` đã merge PR #35) |
-| AI | TV5 Lê Nhựt | `ai_chat_session` | Đầy đủ (theo `ai.md` đã merge PR #35) |
-| AI | TV5 Lê Nhựt | `ai_chat_message` | Đầy đủ (theo `ai.md` đã merge PR #35) |
-| AI | TV5 Lê Nhựt | `ai_summary_cache` | Đầy đủ (theo `ai.md` đã merge PR #35) |
+| AI | TV5 Lê Nhựt | `ai_embedding_chunk` | Đầy đủ (theo `ai.md`) |
+| AI | TV5 Lê Nhựt | `ai_chat_session` | Đầy đủ (theo `ai.md`) |
+| AI | TV5 Lê Nhựt | `ai_chat_message` | Đầy đủ (theo `ai.md`) |
+| AI | TV5 Lê Nhựt | `ai_summary_cache` | Đầy đủ (theo `ai.md`) |
 
 ## 3. Khóa ngoại trong cùng module (nét liền)
 
@@ -136,11 +135,11 @@ Một hình để nhìn bao quát cả hệ thống: mỗi bảng chỉ hiện k
 
 ![ERD AI](../images/erd-ai.drawio.png)
 
-Ảnh vẽ lại ngày 28/11/2026 theo `erd.dbml` (đã cập nhật theo migration V1 đến V28, 34 bảng, 23 khóa ngoại trong module). Đối chiếu ngày 28/11/2026 tại commit `379801b`: dựng PostgreSQL 16 + pgvector từ 27 file migration (V1 đến V28, không có V18), cả 34 bảng khớp tên cột, kiểu, NULL, khóa ngoại và giá trị CHECK với `erd.dbml`, `data-dictionary.md` và bảng trong use case; `mvn -B verify` (534 test) chạy trên CSDL đó đạt. Đối chiếu cũ ngày 26/10/2026 tại commit `4403ce0`: 16 bảng đã có migration (V1 đến V6: `users`, `role`, `user_role`, `refresh_token`, `member_verification`, `heritage_document`, `family_story`, `ai_embedding_chunk`, `family`, `branch`, `person`, `parent_child`, `marriage`, `post`, `comment`, `reaction`) khớp tên cột, kiểu, NULL và khóa với `data-dictionary.md`; 14 bảng còn lại chưa có migration.
+Ảnh vẽ lại ngày 28/11/2026 theo `erd.dbml` (đã cập nhật theo migration V1 đến V28, 34 bảng, 23 khóa ngoại trong module). Đối chiếu ngày 28/11/2026: dựng PostgreSQL 16 + pgvector từ 27 file migration (V1 đến V28, không có V18), cả 34 bảng khớp tên cột, kiểu, NULL, khóa ngoại và giá trị CHECK với `erd.dbml`, `data-dictionary.md` và bảng trong use case; `mvn -B verify` (534 test) chạy trên CSDL đó đạt. Đối chiếu cũ ngày 26/10/2026: 16 bảng đã có migration (V1 đến V6: `users`, `role`, `user_role`, `refresh_token`, `member_verification`, `heritage_document`, `family_story`, `ai_embedding_chunk`, `family`, `branch`, `person`, `parent_child`, `marriage`, `post`, `comment`, `reaction`) khớp tên cột, kiểu, NULL và khóa với `data-dictionary.md`; 14 bảng còn lại chưa có migration.
 
 ## 6. Kết quả kiểm tra xung đột (lần 3, cập nhật v0.5)
 
-TV2 tổng hợp và báo cáo; các điểm cần quyết do **TV1 (nhóm trưởng)** chốt, chủ sở hữu bảng sửa tài liệu theo. Đến v0.5 các điểm cần quyết đã đóng; X4 là ghi chú nên làm, không chặn đóng băng. X13 (đường dẫn API của module AI) đã bỏ khỏi bảng vì không thuộc ERD.
+Các điểm cần quyết do nhóm chốt, chủ sở hữu bảng sửa tài liệu theo. Đến v0.5 các điểm cần quyết đã đóng; X4 là ghi chú nên làm, không chặn đóng băng. X13 (đường dẫn API của module AI) đã bỏ khỏi bảng vì không thuộc ERD.
 
 | Mã | Mức | Phát hiện | Đề xuất | Ai quyết |
 |---|---|---|---|---|
@@ -155,17 +154,17 @@ TV2 tổng hợp và báo cáo; các điểm cần quyết do **TV1 (nhóm trư�
 | X9 | Đạt | Không bảng nào ngoài `ai_*` tham chiếu vào `ai_*`; `ai_*` chỉ lưu id nguồn và không có khóa ngoại liên module (đúng cả với `ai_chat_message.session_id`, FK nội bộ cùng module) | Giữ nguyên | |
 | X10 | Đạt | Mỗi bảng có đúng một người sở hữu (mục 2) | Giữ nguyên | |
 | X11 | Đã đóng | `genealogy.md` bản 14/10 đã dùng `TIMESTAMPTZ` và tham chiếu logic tới `users`, khớp ERD | Giữ nguyên | TV2 (đã sửa) |
-| X12 | Đã đóng | Số chiều vector và danh sách loại nguồn của `ai_embedding_chunk` | `vector(768)` đã chốt ngày 9/10 (`adr-ai-spike.md` mục 4). `source_type` theo `ai.md` đã merge (PR #35): `PERSON`, `POST`, `STORY`, `DOCUMENT`, `EVENT`; thêm `branch_id` để lọc phạm vi chi. ERD v0.5 đã cập nhật | TV1 (đã chốt), TV5 |
+| X12 | Đã đóng | Số chiều vector và danh sách loại nguồn của `ai_embedding_chunk` | `vector(768)` đã chốt ngày 9/10 (`adr-ai-spike.md` mục 4). `source_type` theo `ai.md`: `PERSON`, `POST`, `STORY`, `DOCUMENT`, `EVENT`; thêm `branch_id` để lọc phạm vi chi. ERD v0.5 đã cập nhật | TV1 (đã chốt), TV5 |
 | X14 | Đã đóng | Ngoại lệ cột chuẩn của module auth: `audit_log` chỉ có `id`, `created_at`; `role`, `user_role`, `refresh_token` không có `created_by`, `updated_by` | Đã ghi hai ngoại lệ ở mục 1 theo `auth.md` mục 5.1 | TV1 (đã chốt 16/10) |
 | X15 | Đã đóng | Hai nơi cùng nói "người này thuộc gia đình nào": `member_verification.family_id` và `person.family_id` + `person.user_id` | `member_verification` là nguồn sự thật duy nhất (BR-AUTH-11). Chỉ gắn `person.user_id` khi `person.family_id` bằng `family_id` của bản ghi `APPROVED`; khi quản trị chuyển gia đình (BR-AUTH-14) gỡ liên kết cũ qua `GenealogyPort.unlinkAccount(userId)`. Đã thêm BR-GEN-19 và `unlinkAccount` vào `genealogy.md` | TV1 (đã chốt 16/10), TV2 (đã sửa) |
 | X16 | Đã đóng | Kiểm duyệt nội dung (FR-ADM-02): `community-events.md` đã thêm bảng `content_report` (BR-COM-12) và cột `hidden_at` ở `post`, `comment`, `announcement`, `event`; ERD v0.4 đã gộp. Module Community cài `ContentModerationPort`, API `POST /api/v1/content-reports` | Giữ nguyên | TV3 (đã làm) |
-| X17 | Đã đóng | `created_by`, `updated_by` không đồng nhất trong module auth (có chỗ FK, có chỗ không) | Cột người thực hiện luôn là UUID thường, không FK, kể cả trong cùng module (`architecture.md` quyết định 4, PR #42). ERD bỏ 4 FK: `users.created_by`, `users.updated_by`, `member_verification.reviewed_by`, `system_config.updated_by`; module auth còn 4 FK nghiệp vụ | TV1 (đã chốt 16/10) |
+| X17 | Đã đóng | `created_by`, `updated_by` không đồng nhất trong module auth (có chỗ FK, có chỗ không) | Cột người thực hiện luôn là UUID thường, không FK, kể cả trong cùng module (`architecture.md` quyết định 4). ERD bỏ 4 FK: `users.created_by`, `users.updated_by`, `member_verification.reviewed_by`, `system_config.updated_by`; module auth còn 4 FK nghiệp vụ | TV1 (đã chốt 16/10) |
 
 Tiêu chí hoàn thành: "ERD không còn khóa ngoại treo" (hiểu theo mục 1: tham chiếu sang module khác chỉ là cột logic) và "mỗi bảng có người sở hữu": **đã đạt**. 17 khóa ngoại đều nằm trong cùng module, mỗi bảng có một người sở hữu, không còn điểm cần quyết trước khi đóng băng.
 
 ## 7. Họp xác nhận và đóng băng
 
-- Nhóm trưởng (TV1) đã chốt X6, X12, X14, X15, X17 (16/10/2026). Họp ngày 18/10/2026 xác nhận ERD v0.5 và đóng băng. Mọi thay đổi sau đó qua **Flyway migration** và báo cả nhóm.
+- Nhóm đã chốt X6, X12, X14, X15, X17 (16/10/2026). Họp ngày 18/10/2026 xác nhận ERD v0.5 và đóng băng. Mọi thay đổi sau đó qua **Flyway migration**.
 
 | Ngày họp | Người dự | Điểm đã chốt | Việc còn lại |
 |---|---|---|---|

@@ -1,6 +1,6 @@
 # Hướng dẫn sử dụng
 
-> Sprint 8. Mỗi người viết phần module của mình, TV3 ghép.
+> Sprint 8. Mỗi người viết phần module của mình.
 
 | Phần | Người viết | Task |
 |---|---|---|

@@ -1,7 +1,6 @@
 # Mô hình hóa quy trình nghiệp vụ
 
-> **Người viết:** TV3 (PiLo257) | **Reviewer:** TV1 (Tuấn Nguyễn Thanh) | **Task Jira:** SCRUM-83 | **Hạn nộp review:** Thứ Năm 15/10 (Sprint 2)  
-> **Trạng thái:** Đã merge vào `develop` (Sprint 2)
+**Người viết:** TV3 (PiLo257) | **Task Jira:** SCRUM-83
 
 Các sơ đồ là Activity Diagram theo UML, chia làn (swimlane) theo người thực hiện; mỗi sơ đồ chỉ có các làn tham gia vào quy trình đó: **Người dùng / Thành viên**, **Trưởng chi / Quản trị hệ thống**, **Hệ thống**, và ở quy trình 4 thêm **Dịch vụ Gemini** (hệ thống LLM bên ngoài mà module AI gọi tới, theo `srs.md` mục 2). Các bước kiểm tra, tìm ngữ cảnh và lưu dữ liệu nằm ở làn **Hệ thống**.
 

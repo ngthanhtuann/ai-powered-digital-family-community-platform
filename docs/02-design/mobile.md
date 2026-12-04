@@ -1,7 +1,7 @@
 # Thiết kế Mobile (React Native + Expo)
 
-> **Người viết:** TV5 (Lê Nhựt) | **Reviewer:** TV3 (PiLo257) | **Task Jira:** SCRUM-84 | **Hạn nộp review:** Thứ Năm 15/10 (Sprint 2)
-> **Trạng thái:** Đã merge vào `develop` (Sprint 2). Cập nhật 28/11/2026: mobile làm đủ chức năng như web, gồm nhóm Quản lý và Quản trị (mục 2, 3).
+**Người viết:** TV5 (Lê Nhựt) | **Task Jira:** SCRUM-84
+
 > Căn cứ: `architecture.md` mục 5 và 7, `design-system.md` mục 4, 5.1, 5.2, `use-cases/auth.md` mục 4.2, `conventions.md` mục 2, 3, 8, `srs.md` mục 3 và Phụ lục A (bản trên `develop`).
 
 ## 1. Chọn công nghệ
@@ -28,7 +28,7 @@ Quyền trong từng chức năng theo `srs.md` Phụ lục A, giống web (ví 
 ## 3. Sơ đồ điều hướng
 ### 3.1. Mô hình điều hướng
 - **React Navigation** (`architecture.md` mục 5): một stack gốc chọn nhánh theo trạng thái đăng nhập và trạng thái tham gia gia đình (`membership`); trong ứng dụng dùng **menu drawer**, mỗi mục mở một stack (danh sách → chi tiết → tạo, sửa).
-- **Menu drawer theo design system** (`design-system.md` mục 4 và 5.1: điều hướng mobile là khối cuối trang, "chuyển thành menu drawer khi làm app"). Nội dung drawer đúng component `Layout/Điều hướng mobile` (Size=360) trên page 01, đúng danh sách theo vai trò ở mục 5.2, gồm cả nhóm Quản lý (trưởng chi, trưởng họ, quản trị; Phân công trưởng chi chỉ trưởng họ, quản trị) và Quản trị hệ thống (SYSTEM_ADMIN) từ 28/11/2026. Mở bằng nút Menu trên `Layout/Header` Size=360. **Không dùng tab bar** (Jira SCRUM-84 bước 3 có ghi "tab bar", đã thống nhất đổi theo review PR #37 ngày 16/10/2026).
+- **Menu drawer theo design system** (`design-system.md` mục 4 và 5.1: điều hướng mobile là khối cuối trang, "chuyển thành menu drawer khi làm app"). Nội dung drawer đúng component `Layout/Điều hướng mobile` (Size=360) trên page 01, đúng danh sách theo vai trò ở mục 5.2, gồm cả nhóm Quản lý (trưởng chi, trưởng họ, quản trị; Phân công trưởng chi chỉ trưởng họ, quản trị) và Quản trị hệ thống (SYSTEM_ADMIN) từ 28/11/2026. Mở bằng nút Menu trên `Layout/Header` Size=360. **Không dùng tab bar** (Jira SCRUM-84 bước 3 có ghi "tab bar", đã thống nhất đổi theo review ngày 16/10/2026).
 - Chuông thông báo trên header mở màn Thông báo. Nút nổi "Trợ lý AI" (component trên page 06) mở màn Trợ lý AI từ mọi màn trong ứng dụng.
 
 ### 3.2. Luồng sau khi mở ứng dụng và đăng nhập (UC-AUTH-02, UC-AUTH-06)
@@ -167,7 +167,7 @@ Page [06 Mobile](https://www.figma.com/design/LDT41oUdTnmwaUugJlvrLK/Java?node-i
 - Dùng instance `Layout/Header` Size=360 và `Layout/Điều hướng mobile` Size=360 từ page 01, chọn đúng `Vai trò`; không detach, không tự vẽ tab bar.
 - Section "User flow" thể hiện luồng ở mục 3.2.
 
-Tình trạng ngày 18/10/2026: đã có 12 khung, khung nào cũng dùng instance Header Size=360; section User flow đã có nội dung. Còn thiếu, cần TV5 bổ sung trước khi approve:
+Tình trạng ngày 18/10/2026: đã có 12 khung, khung nào cũng dùng instance Header Size=360; section User flow đã có nội dung. Còn thiếu:
 - Màn chưa vẽ: Đăng ký, Nhập mã gia đình hoặc tạo gia đình, Chờ duyệt, Tổng quan, Chi tiết bài, Thông báo, Hồ sơ cá nhân và Đổi mật khẩu (các màn Di sản ưu tiên thấp).
 - Đổi tên `Chat AI / 360` thành `UC-AI-02 Trợ lý AI / 360`, `Tìm kiếm / 360` thành `UC-AI-01 Tìm kiếm / 360`.
 - 5 khung chưa có `Layout/Điều hướng mobile`: Thành viên, Cây gia phả, Tra cứu xưng hô, Sự kiện và Giỗ chạp, Chat AI.

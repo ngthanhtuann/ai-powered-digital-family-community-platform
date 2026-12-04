@@ -5,7 +5,7 @@ import type { ReactNode } from 'react';
 // Khung chung của màn Đăng nhập, Đăng ký theo Figma v2 (page "02 Auth và Admin", UC-AUTH-01, 02).
 // Từ 1024px: chia đôi, trái là khối thương hiệu nền nâu, phải là thẻ form.
 // Nhỏ hơn: dải thương hiệu ở trên (không có hình minh họa), thẻ form ngay dưới.
-// Cỡ chữ khẩu hiệu 28/36, 32/40, 40/48 chưa có trong text style của design system (chờ TV5 thêm style "display").
+// Cỡ chữ khẩu hiệu 28/36, 32/40, 40/48 chưa có trong text style của design system (chưa có style "display").
 interface AuthLayoutProps {
   title: string;
   description: string;

@@ -4,7 +4,7 @@
 
 - `docs/01-srs/use-cases/community-events.md`: BR-COM-01..03, 08..12; BR-EVT-04..05.
 - `docs/04-api/openapi/community-events.yaml`: `/announcements`, `/notifications`, `/events/{id}/media`.
-- Phụ lục Jira [5-04], cập nhật 09/10/2026 và 02/11/2026 (TV1).
+- Phụ lục Jira [5-04], cập nhật 09/10/2026 và 02/11/2026.
 
 ## Trường hợp cần kiểm thử
 
@@ -36,4 +36,4 @@
 
 - Đã thêm unit tests `EventReminderSchedulerTest` và `NotificationServiceTest`.
 - Chưa chạy Maven/Jest/DB integration trong môi trường tạo bản vá vì không có Maven và dependencies frontend.
-- Quy ước `notification.type` cho kiểm duyệt được bổ sung trong SCRUM-53 theo yêu cầu triển khai của TV3: `CONTENT_HIDDEN`, `CONTENT_RESTORED`, `REPORT_HIDDEN`, `REPORT_DISMISSED`, `REPORT_RESTORED`. Đây là quyết định bổ sung (không có trong tài liệu TV1 ngày 02/11), cần reviewer TV1 xác nhận khi PR review.
+- Quy ước `notification.type` cho kiểm duyệt được bổ sung trong SCRUM-53: `CONTENT_HIDDEN`, `CONTENT_RESTORED`, `REPORT_HIDDEN`, `REPORT_DISMISSED`, `REPORT_RESTORED`. Đây là quyết định bổ sung (không có trong tài liệu gốc ngày 02/11).
