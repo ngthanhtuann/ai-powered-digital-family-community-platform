@@ -18,6 +18,7 @@ public final class SystemConfigDtos {
                                    OffsetDateTime updatedAt) {
     }
 
-    public record ConfigUpdateRequest(@NotNull @Size(max = 500) String value) {
+    public record ConfigUpdateRequest(@NotNull(message = "Thiếu giá trị cấu hình")
+                                      @Size(max = 500, message = "Giá trị cấu hình tối đa 500 ký tự") String value) {
     }
 }

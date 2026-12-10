@@ -9,16 +9,15 @@ export default function NewHeritageDocumentPage() {
   const error = (access.membership.error as Error | undefined)?.message;
   return (
     <HeritagePage>
-      <HeritageHeader />
+      <HeritageHeader title="Thêm tài liệu lịch sử" />
       <div className="mt-6">
         <AccessState loading={access.membership.isLoading || access.profile.isLoading} error={error} />
         {access.isReady && access.isAdmin ? (
           <>
-            <h2 className="mt-5 text-section-title">Thêm tài liệu lịch sử</h2>
             <DocumentForm />
           </>
         ) : access.isReady ? (
-          <p role="alert" className="mt-5 text-body text-error">Chỉ quản trị viên được thêm tài liệu.</p>
+          <p role="alert" className="mt-5 text-body text-error">Chỉ trưởng họ, trưởng chi và quản trị hệ thống mới thêm được tài liệu.</p>
         ) : null}
       </div>
     </HeritagePage>

@@ -96,8 +96,8 @@ Không dùng cặp: vàng `#C9A84C` làm chữ trên nền sáng (2.0 đến 2.3
 | Bảng | Header nền kem; hàng tối thiểu 44px; chữ 14px; đường phân cách Border. Mobile cho cuộn ngang hoặc chuyển sang danh sách card. |
 | Card | Nền trắng; bo góc 12px; padding 20 đến 24px; viền Border hoặc bóng nhẹ. |
 | Modal | Rộng tối đa 640px, không vượt chiều rộng màn hình trừ 32px; có tiêu đề, đóng, nội dung và vùng hành động. Nội dung dài cuộn bên trong. |
-| Thanh điều hướng | Sidebar nền nâu đậm; mục đang chọn nền vàng/chữ nâu; hover nền Gold hover/chữ nâu; mục thường chữ Cream on dark. Mobile: khối điều hướng đặt cuối trang; chuyển thành menu drawer khi làm app. Menu theo vai trò ở mục 5.2. Figma: `Layout/Mục điều hướng` (`Trạng thái` = Mặc định, Đang chọn, Hover; `Nhãn`; `Biểu tượng`), `Layout/Sidebar`, `Layout/Điều hướng mobile`. |
-| Header | Desktop cao 64px, nền trắng, viền dưới Border: tiêu đề trang (18/26), mô tả, ô tìm kiếm, nút thông báo, một nút hành động. Tablet và mobile: thanh thương hiệu nền nâu 64px (logo, tên FamilyConnect, tên dòng họ, nút Menu) rồi tiêu đề trang (24/32), mô tả, công cụ. Figma: `Layout/Header`, `Size` = 1440, 768, 360; property `Tiêu đề trang`, `Mô tả`, `Tìm kiếm`, `Nút hành động`. |
+| Thanh điều hướng | Sidebar nền nâu đậm; mục đang chọn nền vàng/chữ nâu; hover nền Gold hover/chữ nâu; mục thường chữ Cream on dark. Mỗi nhãn nằm trên một dòng (nhãn dài rút gọn, xem mục 5.2); nhóm Quản lý và Quản trị hệ thống bấm tiêu đề để thu/mở. Dưới 1024px: không có sidebar, bấm nút Menu mở ngăn kéo (drawer) 240px trượt từ trái, có nền tối phía sau; đóng bằng nút ✕, bấm nền tối, phím Escape hoặc khi chọn một mục. Menu theo vai trò ở mục 5.2. Figma: `Layout/Mục điều hướng` (`Trạng thái` = Mặc định, Đang chọn, Hover; `Nhãn`; `Biểu tượng`), `Layout/Sidebar`, `Layout/Điều hướng mobile`. |
+| Header | Desktop cao 64px, nền trắng, viền dưới Border: tiêu đề trang (18/26; mục có nhãn rút gọn thì hiện tên đầy đủ), mô tả, ô tìm kiếm, nút thông báo, nút tài khoản (avatar 36px, họ tên và vai trò; bấm mở menu Hồ sơ cá nhân, Đổi mật khẩu, Đăng xuất; dưới 768px chỉ hiện avatar), một nút hành động. Tablet và mobile: thanh thương hiệu nền nâu 64px (logo, tên FamilyConnect, tên dòng họ, nút Menu) rồi tiêu đề trang (24/32), mô tả, công cụ. Figma: `Layout/Header`, `Size` = 1440, 768, 360; property `Tiêu đề trang`, `Mô tả`, `Tìm kiếm`, `Nút hành động`. |
 | Avatar | Hình tròn; cỡ 48px (hồ sơ, danh sách), 36px (menu), 32 và 40; có ảnh hoặc chữ viết tắt tên. Không dùng màu làm dấu hiệu phân biệt duy nhất. Figma: `Avatar/Hình tròn` (`Size` = 32, 36, 40, 48). |
 | Badge | Chữ 12px; nền nhạt và chữ đậm theo trạng thái (cặp màu mục 1.3); bo góc 6px; có icon. Luôn có nhãn chữ. Figma `Badge`, `State`: Default = chờ (warning), Success = mới, đã duyệt, đang hoạt động; Error = khóa, từ chối; Info = đã cập nhật; Disabled = trung tính. |
 | Toast | Có icon, thông điệp và nút đóng; Figma `Toast`, `State` = Default (thành công), Error, Info, Warning, Hover, Disabled. Desktop góc trên phải, mobile bên dưới header. |
@@ -120,10 +120,10 @@ Theo NFR-01 trong `srs.md`, giao diện web dùng được ở 3 cỡ màn hình
 | Kích thước màn hình | Frame mẫu | Cách bố trí |
 |---|---|---|
 | Desktop ≥ 1024px | 1440 | Sidebar 240px; header 64px; nội dung hai cột; thống kê bốn cột |
-| Tablet 768 đến 1023px | 768 | Không có sidebar cố định; padding 24px; thống kê bốn cột; nội dung một cột (riêng khối "Hoạt động" hai cột); điều hướng đặt cuối trang |
-| Mobile < 768px | 360 | Header gọn; padding 16px; thống kê hai cột x hai hàng; nội dung một cột; điều hướng đặt cuối trang; form chọn hai người xếp dọc; nút có thể xuống dòng |
+| Tablet 768 đến 1023px | 768 | Không có sidebar cố định; padding 24px; thống kê bốn cột; nội dung một cột (riêng khối "Hoạt động" hai cột); điều hướng mở dạng ngăn kéo từ nút Menu |
+| Mobile < 768px | 360 | Header gọn; padding 16px; thống kê hai cột x hai hàng; nội dung một cột; điều hướng mở dạng ngăn kéo từ nút Menu; form chọn hai người xếp dọc; nút có thể xuống dòng |
 
-Bản web: menu dạng drawer (mở bằng nút Menu) là hướng cải tiến khi làm frontend, chưa vẽ trong Figma. App mobile đã có khung `Menu / 360` trên page `06 Mobile` (`mobile.md` mục 3). Phạm vi Figma của SCRUM-25: màn hình Tổng quan ở 3 cỡ; các màn hình của từng module vẽ theo design system này (xem `figma-links.md`; bản mobile của các module do SCRUM-84).
+Bản web: menu dạng drawer (mở bằng nút Menu) đã làm ở frontend (`AppShell.tsx`), chưa vẽ trong Figma. App mobile đã có khung `Menu / 360` trên page `06 Mobile` (`mobile.md` mục 3). Phạm vi Figma của SCRUM-25: màn hình Tổng quan ở 3 cỡ; các màn hình của từng module vẽ theo design system này (xem `figma-links.md`; bản mobile của các module do SCRUM-84).
 
 ### 5.2. Menu theo vai trò
 
@@ -137,12 +137,13 @@ Menu lấy theo các module trong `srs.md` mục 3 và quyền trong Phụ lục
 | Gia phả | Thành viên (`users`), Cây gia phả (`network`), Tra cứu xưng hô (`search`) | Gia phả (FR-GEN) | | Có | Có | Có |
 | Cộng đồng | Bảng tin (`message-square`), Sự kiện & Giỗ chạp (`calendar`), Danh bạ (`contact`) | Community, Events, Directory | | Có | Có | Có |
 | Di sản | Lịch sử dòng họ (`book-open`), Thư viện ảnh (`image`), Kho lưu trữ số (`archive`) | Heritage (FR-HER) | | Có | Có | Có |
-| Quản lý | Duyệt yêu cầu tham gia (`user-check`), Thống kê và báo cáo (`bar-chart`) | UC-AUTH-07, Dashboard (FR-DSH) | | | Có | Có |
-| Quản trị hệ thống | Quản lý người dùng (`user-cog`), Kiểm duyệt nội dung (`shield-check`), Nhật ký kiểm toán (`history`), Sao lưu và khôi phục (`database`), Cấu hình hệ thống (`sliders`) | UC-AUTH-08 đến 12 | | | | Có |
-| Tài khoản (cuối menu) | Hồ sơ cá nhân (`user`), Đổi mật khẩu (`lock`), Đăng xuất (`log-out`) | UC-AUTH-05, 04, 03 | Có | Có | Có | Có |
+| Quản lý (thu/mở được) | Duyệt tham gia (`user-check`), Trưởng chi (`user-cog`), Kiểm duyệt (`shield-check`, không hiện với Quản trị hệ thống), Thống kê (`chart-column`), Báo cáo (`chart-column`) | UC-AUTH-07, UC-AUTH-14, UC-AUTH-09, Dashboard (FR-DSH) | | | Có | Có |
+| Quản trị hệ thống (thu/mở được) | Quản lý người dùng (`user-cog`), Kiểm duyệt (`shield-check`), Nhật ký kiểm toán (`history`), Sao lưu và khôi phục (`database`), Cấu hình hệ thống (`sliders`) | UC-AUTH-08 đến 12 | | | | Có |
+| Tài khoản (menu ở nút tài khoản trên header, không nằm trong sidebar) | Hồ sơ cá nhân (`user`), Đổi mật khẩu (`lock`), Đăng xuất (`log-out`) | UC-AUTH-05, 04, 03 | Có | Có | Có | Có |
 
+- Nhãn rút gọn trên menu web cho vừa một dòng ở sidebar 240px: "Duyệt tham gia" (trang Duyệt yêu cầu tham gia), "Trưởng chi" (Phân công trưởng chi), "Kiểm duyệt" (Kiểm duyệt nội dung). Tiêu đề trang và header vẫn dùng tên đầy đủ; app mobile chưa đổi, vẫn dùng tên đầy đủ.
 - Tên ứng dụng hiển thị: **FamilyConnect** (tên dự án trong `srs.md`); dòng phụ là tên dòng họ đang xem.
-- "Tổng quan" là trang chủ cho mọi thành viên đã xác minh; thống kê chi tiết và báo cáo nằm ở "Thống kê và báo cáo" (chỉ Trưởng chi, Quản trị) đúng Phụ lục A. Nội dung trang Tổng quan cho Thành viên do SCRUM-32 chốt.
+- "Tổng quan" là trang chủ cho mọi thành viên đã xác minh; thống kê chi tiết và báo cáo nằm ở "Thống kê" và "Báo cáo" (chỉ Trưởng chi, Quản trị) đúng Phụ lục A. Nội dung trang Tổng quan cho Thành viên do SCRUM-32 chốt.
 - Mục "Bản đồ quê hương" trong bản vẽ cũ không có trong `srs.md` nên đã thay bằng "Kho lưu trữ số" (FR-HER-05).
 - Theo `mobile.md` mục 2 (cập nhật 28/11/2026), app mobile (React Native) có đủ các nhóm như web, kể cả Quản lý và Quản trị hệ thống, hiện theo vai trò; bản web ở cỡ 360 vẫn hiện đủ theo vai trò.
 

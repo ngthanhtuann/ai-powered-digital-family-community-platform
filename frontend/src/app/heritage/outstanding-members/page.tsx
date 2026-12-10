@@ -5,28 +5,33 @@ import { useMemo, useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AccessState, useHeritageAccess } from '@/components/heritage/HeritageAccess';
 import { HeritageHeader, HeritagePage } from '@/components/heritage/HeritageHeader';
+import { PersonPicker } from '@/components/genealogy/PersonPicker';
+import { ActionMenu } from '@/components/ui/ActionMenu';
 import { Button } from '@/components/ui/Button';
+import { Modal } from '@/components/ui/Modal';
 import { TextField } from '@/components/ui/TextField';
 import { ApiError } from '@/lib/api';
-import { directoryApi } from '@/services/directory';
 import { heritageApi, type OutstandingMember } from '@/services/heritage';
 import { AdminFamilyPicker, useAdminFamily } from '@/components/admin/AdminFamilyPicker';
+import { useConfirm } from '@/components/ui/ConfirmDialog';
 
 const PAGE_SIZE = 20;
 
+/** Đợt 7: thẻ người (học từ shadcnblocks team1), thêm/sửa trong hộp thoại, thao tác gom vào menu ⋯. */
 export default function OutstandingMembersPage() {
   const access = useHeritageAccess();
   const queryClient = useQueryClient();
   const adminFamily = useAdminFamily() ?? ''; // gia đình chung chọn ở header (SCRUM-118)
   const [page, setPage] = useState(0);
+  // null: hộp thoại đóng; 'new': thêm; còn lại: sửa người đó.
+  const [dialog, setDialog] = useState<'new' | OutstandingMember | null>(null);
   const [personId, setPersonId] = useState('');
   const [achievement, setAchievement] = useState('');
   const [displayOrder, setDisplayOrder] = useState('0');
-  const [editing, setEditing] = useState<OutstandingMember | null>(null);
-  const [editAchievement, setEditAchievement] = useState('');
-  const [editOrder, setEditOrder] = useState('0');
   const familyId = access.isSystemAdmin ? adminFamily.trim() : undefined;
+  const pickerFamilyId = familyId ?? access.familyId ?? '';
   const listKey = ['outstanding-members', familyId, page] as const;
+  const editing = dialog !== null && dialog !== 'new' ? dialog : null;
 
   const members = useQuery({
     queryKey: listKey,
@@ -39,27 +44,6 @@ export default function OutstandingMembersPage() {
       }),
     enabled: access.isReady && (!access.isSystemAdmin || Boolean(familyId)),
   });
-  const people = useQuery({
-    queryKey: ['outstanding-member-people', familyId],
-    queryFn: async () => {
-      const all = [];
-      let pageNumber = 0;
-      let total = Number.POSITIVE_INFINITY;
-      while (all.length < total) {
-        const result = await directoryApi.members({
-          ...(familyId ? { familyId } : {}),
-          page: pageNumber++,
-          size: 100,
-          sort: 'fullName,asc',
-        });
-        all.push(...result.items);
-        total = result.meta.total;
-        if (result.items.length === 0) break;
-      }
-      return all;
-    },
-    enabled: access.isReady && access.isAdmin && (!access.isSystemAdmin || Boolean(familyId)),
-  });
   const invalidateList = () => queryClient.invalidateQueries({ queryKey: ['outstanding-members'] });
   const create = useMutation({
     mutationFn: () =>
@@ -68,20 +52,18 @@ export default function OutstandingMembersPage() {
         familyId,
       ),
     onSuccess: () => {
-      setPersonId('');
-      setAchievement('');
-      setDisplayOrder('0');
+      setDialog(null);
       void invalidateList();
     },
   });
   const update = useMutation({
     mutationFn: () =>
       heritageApi.updateOutstandingMember(editing!.id, {
-        achievement: editAchievement.trim(),
-        displayOrder: Number(editOrder),
+        achievement: achievement.trim(),
+        displayOrder: Number(displayOrder),
       }),
     onSuccess: () => {
-      setEditing(null);
+      setDialog(null);
       void invalidateList();
     },
   });
@@ -93,44 +75,49 @@ export default function OutstandingMembersPage() {
   const accessError =
     (access.membership.error as Error | undefined)?.message ??
     (access.profile.error as Error | undefined)?.message;
-  const dataError =
-    (members.error as ApiError | undefined)?.message ??
-    (people.error as ApiError | undefined)?.message ??
-    (create.error as ApiError | undefined)?.message ??
-    (update.error as ApiError | undefined)?.message ??
-    (remove.error as ApiError | undefined)?.message;
+  const listError =
+    (members.error as ApiError | undefined)?.message ?? (remove.error as ApiError | undefined)?.message;
+  const formError = ((editing ? update.error : create.error) as ApiError | undefined)?.message;
   const existingPersonIds = useMemo(
     () => new Set((members.data?.items ?? []).map((member) => member.personId)),
     [members.data?.items],
   );
   const totalPages = Math.max(1, Math.ceil((members.data?.meta.total ?? 0) / PAGE_SIZE));
-  const visiblePeople = people.data ?? [];
+  const ready = access.isReady && (!access.isSystemAdmin || Boolean(familyId));
 
-  function createMember(event: FormEvent<HTMLFormElement>) {
+  function openCreate() {
+    create.reset();
+    setPersonId('');
+    setAchievement('');
+    setDisplayOrder(String(members.data?.meta.total ?? 0));
+    setDialog('new');
+  }
+
+  function openEdit(member: OutstandingMember) {
+    update.reset();
+    setAchievement(member.achievement);
+    setDisplayOrder(String(member.displayOrder));
+    setDialog(member);
+  }
+
+  function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    create.mutate();
+    if (editing) update.mutate();
+    else create.mutate();
   }
 
-  function beginEdit(member: OutstandingMember) {
-    setEditing(member);
-    setEditAchievement(member.achievement);
-    setEditOrder(String(member.displayOrder));
-  }
-
-  function saveEdit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    update.mutate();
-  }
-
-  function deleteMember(member: OutstandingMember) {
-    if (window.confirm(`Xóa ${member.fullName} khỏi danh sách người tiêu biểu?`)) {
+  const [confirm, confirmDialog] = useConfirm();
+  async function deleteMember(member: OutstandingMember) {
+    if (await confirm({ title: 'Bỏ khỏi danh sách người tiêu biểu?', message: `${member.fullName} sẽ không còn trong danh sách người tiêu biểu. Hồ sơ trong gia phả vẫn giữ nguyên.`, confirmText: 'Bỏ khỏi danh sách', danger: true })) {
       remove.mutate(member.id);
     }
   }
 
+  const pending = create.isPending || update.isPending;
+
   return (
     <HeritagePage>
-      <HeritageHeader>
+      <HeritageHeader title="Người tiêu biểu">
         <Link
           className="rounded-control border border-border-strong px-4 py-2 text-label hover:bg-surface-muted"
           href="/heritage"
@@ -146,151 +133,147 @@ export default function OutstandingMembersPage() {
           <AdminFamilyPicker />
         </div>
       )}
-      {dataError && (
+      {listError && (
         <p role="alert" className="mt-5 rounded-card border border-error bg-error-soft p-4 text-body text-error">
-          {dataError}
+          {listError}
         </p>
       )}
-      {access.isReady && (!access.isSystemAdmin || Boolean(familyId)) && (
+      {ready && (
         <>
-          {access.isAdmin && (
-            <form onSubmit={createMember} className="mt-6 grid gap-4 rounded-card border border-border bg-surface p-5 md:grid-cols-2">
-              <label className="flex flex-col gap-2 text-label">
-                Thành viên
-                <select
-                  className="h-[42px] rounded-control border border-border-strong bg-surface px-3 text-body text-text-primary"
-                  value={personId}
-                  onChange={(event) => setPersonId(event.target.value)}
-                  required
-                >
-                  <option value="">Chọn thành viên</option>
-                  {visiblePeople.map((person) => (
-                    <option
-                      key={person.id}
-                      value={person.id}
-                      disabled={existingPersonIds.has(person.id)}
-                    >
-                      {person.fullName}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <TextField
-                label="Thành tích"
-                maxLength={500}
-                value={achievement}
-                onChange={(event) => setAchievement(event.target.value)}
-                required
-              />
-              <TextField
-                label="Thứ tự hiển thị"
-                type="number"
-                min={0}
-                value={displayOrder}
-                onChange={(event) => setDisplayOrder(event.target.value)}
-                required
-              />
-              <div className="flex items-end">
-                <Button
-                  type="submit"
-                  fullWidth={false}
-                  loading={create.isPending}
-                  disabled={!personId || !achievement.trim()}
-                >
-                  Thêm người tiêu biểu
-                </Button>
-              </div>
-            </form>
-          )}
+          <div className="mt-6 flex flex-wrap items-end justify-between gap-3">
+            <p className="text-body text-text-secondary">Những người con làm rạng danh dòng họ.</p>
+            {access.isAdmin && Boolean(members.data?.items.length) && (
+              <Button fullWidth={false} onClick={openCreate}>
+                ＋ Thêm người tiêu biểu
+              </Button>
+            )}
+          </div>
 
           {members.isLoading ? (
             <p className="mt-6 text-body text-text-secondary">Đang tải danh sách...</p>
           ) : members.data?.items.length ? (
             <>
-              <ul className="mt-6 space-y-3">
+              <ul className="mt-6 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
                 {members.data.items.map((member) => (
-                  <li key={member.id} className="rounded-card border border-border bg-surface p-5 shadow-card">
-                    {editing?.id === member.id ? (
-                      <form onSubmit={saveEdit} className="grid gap-4 md:grid-cols-2">
-                        <TextField
-                          label="Thành tích"
-                          maxLength={500}
-                          value={editAchievement}
-                          onChange={(event) => setEditAchievement(event.target.value)}
-                          required
-                        />
-                        <TextField
-                          label="Thứ tự hiển thị"
-                          type="number"
-                          min={0}
-                          value={editOrder}
-                          onChange={(event) => setEditOrder(event.target.value)}
-                          required
-                        />
-                        <div className="flex gap-2">
-                          <Button type="submit" fullWidth={false} loading={update.isPending}>
-                            Lưu
-                          </Button>
-                          <Button type="button" variant="secondary" fullWidth={false} onClick={() => setEditing(null)}>
-                            Hủy
-                          </Button>
-                        </div>
-                      </form>
-                    ) : (
-                      <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-                        <div>
-                          <h2 className="text-section-title">{member.fullName}</h2>
-                          <p className="mt-1 whitespace-pre-wrap text-body">{member.achievement}</p>
-                          <p className="mt-1 text-caption text-text-secondary">Thứ tự {member.displayOrder}</p>
-                        </div>
-                        {access.isAdmin && (
-                          <div className="flex gap-2">
-                            <Button variant="secondary" fullWidth={false} onClick={() => beginEdit(member)}>
-                              Sửa
-                            </Button>
-                            <Button variant="danger" fullWidth={false} loading={remove.isPending} onClick={() => deleteMember(member)}>
-                              Xóa
-                            </Button>
-                          </div>
-                        )}
-                      </div>
+                  <li key={member.id} className="flex items-start gap-4 rounded-card border border-border bg-surface p-5 shadow-card">
+                    {/* API người tiêu biểu không có ảnh: dùng chữ cái đầu của tên. */}
+                    <span aria-hidden className="flex size-12 shrink-0 items-center justify-center rounded-full bg-primary text-section-title text-secondary">
+                      {member.fullName.trim().split(/\s+/).pop()?.charAt(0).toUpperCase()}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <h2 className="text-section-title">{member.fullName}</h2>
+                      <p className="mt-1 whitespace-pre-wrap break-words text-body">{member.achievement}</p>
+                      <p className="mt-2 text-caption text-text-secondary">Thứ tự hiển thị {member.displayOrder}</p>
+                    </div>
+                    {access.isAdmin && (
+                      <ActionMenu
+                        label={`Thao tác với ${member.fullName}`}
+                        items={[
+                          { label: 'Sửa thành tích và thứ tự', onSelect: () => openEdit(member) },
+                          { label: 'Bỏ khỏi danh sách', onSelect: () => void deleteMember(member), separated: true },
+                        ]}
+                      />
                     )}
                   </li>
                 ))}
               </ul>
-              <div className="mt-6 flex items-center justify-between gap-4">
-                <p className="text-caption text-text-secondary">
-                  Tổng {members.data.meta.total} người · Trang {page + 1}/{totalPages}
-                </p>
-                <div className="flex gap-2">
-                  <Button
-                    variant="secondary"
-                    fullWidth={false}
-                    disabled={page === 0 || members.isFetching}
-                    onClick={() => setPage((current) => current - 1)}
-                  >
-                    Trước
-                  </Button>
-                  <Button
-                    variant="secondary"
-                    fullWidth={false}
-                    disabled={page + 1 >= totalPages || members.isFetching}
-                    onClick={() => setPage((current) => current + 1)}
-                  >
-                    Sau
-                  </Button>
+              {totalPages > 1 && (
+                <div className="mt-6 flex items-center justify-between gap-4">
+                  <p className="text-caption text-text-secondary">
+                    Tổng {members.data.meta.total} người · Trang {page + 1}/{totalPages}
+                  </p>
+                  <div className="flex gap-2">
+                    <Button
+                      variant="secondary"
+                      fullWidth={false}
+                      disabled={page === 0 || members.isFetching}
+                      onClick={() => setPage((current) => current - 1)}
+                    >
+                      Trước
+                    </Button>
+                    <Button
+                      variant="secondary"
+                      fullWidth={false}
+                      disabled={page + 1 >= totalPages || members.isFetching}
+                      onClick={() => setPage((current) => current + 1)}
+                    >
+                      Sau
+                    </Button>
+                  </div>
                 </div>
-              </div>
+              )}
             </>
           ) : (
-            !members.isLoading && (
-              <p className="mt-6 rounded-card border border-dashed border-border-strong p-5 text-body text-text-secondary">
-                Chưa có người tiêu biểu.
-              </p>
+            !members.isError && (
+              <div className="mt-6 flex flex-col items-center gap-2 rounded-card border border-dashed border-border-strong p-8 text-center">
+                <span aria-hidden className="text-[32px] leading-none">🏅</span>
+                <p className="text-section-title">Chưa có người tiêu biểu</p>
+                <p className="text-body text-text-secondary">Thêm người có thành tích để con cháu biết và noi theo.</p>
+                {access.isAdmin && (
+                  <Button fullWidth={false} className="mt-2" onClick={openCreate}>
+                    ＋ Thêm người đầu tiên
+                  </Button>
+                )}
+              </div>
             )
           )}
         </>
       )}
+      <Modal
+        open={dialog !== null}
+        title={editing ? `Sửa: ${editing.fullName}` : 'Thêm người tiêu biểu'}
+        onClose={() => setDialog(null)}
+        actions={
+          <>
+            <Button variant="secondary" fullWidth={false} onClick={() => setDialog(null)}>
+              Hủy
+            </Button>
+            <Button
+              type="submit"
+              form="outstanding-member-form"
+              fullWidth={false}
+              loading={pending}
+              disabled={(!editing && !personId) || !achievement.trim()}
+            >
+              {editing ? 'Lưu' : 'Thêm'}
+            </Button>
+          </>
+        }
+      >
+        <form id="outstanding-member-form" onSubmit={submit} className="grid gap-4">
+          {formError && (
+            <p role="alert" className="rounded-control bg-error-soft p-3 text-body text-error">
+              {formError}
+            </p>
+          )}
+          {!editing && (
+            <PersonPicker
+              label="Thành viên"
+              familyId={pickerFamilyId}
+              value={personId}
+              disabledIds={existingPersonIds}
+              onChange={setPersonId}
+            />
+          )}
+          <TextField
+            label="Thành tích"
+            maxLength={500}
+            value={achievement}
+            onChange={(event) => setAchievement(event.target.value)}
+            required
+          />
+          <TextField
+            label="Thứ tự hiển thị"
+            type="number"
+            min={0}
+            hint="Số nhỏ hiện trước."
+            value={displayOrder}
+            onChange={(event) => setDisplayOrder(event.target.value)}
+            required
+          />
+        </form>
+      </Modal>
+      {confirmDialog}
     </HeritagePage>
   );
 }

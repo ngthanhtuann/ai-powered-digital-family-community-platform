@@ -23,6 +23,28 @@ const initialReportFrom = () => {
   return toDateInputValue(date);
 };
 
+/** Nội dung từng loại, theo các mục PDF do DashboardService tạo. */
+const REPORT_CONTENT: Record<DashboardReportType, string> = {
+  GENEALOGY: 'tổng quan thành viên, số đời, cơ cấu giới tính, thành viên theo thế hệ và độ tuổi, nghề nghiệp, nơi ở.',
+  COMMUNITY: 'bài đăng, bình luận và lượt bày tỏ cảm xúc theo từng tuần, kèm biểu đồ bài đăng.',
+  EVENTS: 'số sự kiện trong khoảng, lượt điểm danh, danh sách sự kiện và phản hồi tham dự (RSVP).',
+};
+const REPORT_LABEL: Record<DashboardReportType, string> = {
+  GENEALOGY: 'Gia phả', COMMUNITY: 'Hoạt động cộng đồng', EVENTS: 'Sự kiện',
+};
+/** Chọn nhanh khoảng ngày (học từ chart-area-interactive.tsx); chỉ điền sẵn hai ô ngày. */
+const PRESETS: { label: string; from: () => Date }[] = [
+  { label: '7 ngày', from: () => daysAgo(6) },
+  { label: '30 ngày', from: () => daysAgo(29) },
+  { label: '90 ngày', from: () => daysAgo(89) },
+  { label: 'Năm nay', from: () => new Date(new Date().getFullYear(), 0, 1) },
+];
+function daysAgo(days: number) {
+  const date = new Date();
+  date.setDate(date.getDate() - days);
+  return date;
+}
+
 export function ReportGenerator() {
   const [selectedFamily, setSelectedFamily] = useState('');
   const [selectedBranch, setSelectedBranch] = useState('');
@@ -81,7 +103,7 @@ export function ReportGenerator() {
         role="alert"
         className="rounded-card border border-error bg-error-soft p-4 text-body text-error"
       >
-        Chỉ quản trị viên gia đình hoặc trưởng chi mới được tạo báo cáo.
+        Chỉ trưởng họ, trưởng chi và quản trị hệ thống mới tạo được báo cáo.
       </p>
     );
   }
@@ -125,6 +147,22 @@ export function ReportGenerator() {
         </p>
       </header>
       <Card title="Phạm vi và bộ lọc báo cáo">
+        <div className="mb-4 flex flex-wrap items-center gap-2" role="group" aria-label="Chọn nhanh khoảng ngày">
+          {PRESETS.map((preset) => {
+            const from = toDateInputValue(preset.from());
+            const today = toDateInputValue(new Date());
+            const active = reportFrom === from && reportTo === today;
+            return (
+              <button key={preset.label} type="button" aria-pressed={active}
+                onClick={() => { setReportFrom(from); setReportTo(today); }}
+                className={`min-h-11 rounded-control border px-4 text-label focus-visible:outline-2 focus-visible:outline-info ${
+                  active ? 'border-primary bg-primary text-white' : 'border-border-strong bg-surface text-text-primary hover:bg-surface-muted'}`}>
+                {preset.label}
+              </button>
+            );
+          })}
+          <span className="text-caption text-text-secondary">hoặc chọn ngày bên dưới</span>
+        </div>
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
           {isSystemAdmin && (
             <label className="flex flex-col gap-2 text-label">
@@ -170,9 +208,9 @@ export function ReportGenerator() {
               value={reportType}
               onChange={(event) => setReportType(event.target.value as DashboardReportType)}
             >
-              <option value="GENEALOGY">Gia phả</option>
-              <option value="COMMUNITY">Hoạt động cộng đồng</option>
-              <option value="EVENTS">Sự kiện</option>
+              {(Object.keys(REPORT_LABEL) as DashboardReportType[]).map((type) => (
+                <option key={type} value={type}>{REPORT_LABEL[type]}</option>
+              ))}
             </select>
           </label>
           <label className="flex flex-col gap-2 text-label">
@@ -196,6 +234,9 @@ export function ReportGenerator() {
             />
           </label>
         </div>
+        <p className="mt-4 rounded-control bg-surface-muted p-3 text-body">
+          <span className="font-semibold">{REPORT_LABEL[reportType]}:</span> {REPORT_CONTENT[reportType]}
+        </p>
         <div className="mt-4 flex flex-wrap gap-2">
           <Button
             fullWidth={false}
@@ -241,15 +282,19 @@ export function ReportGenerator() {
           <p className="mt-3 text-body text-text-secondary">Đang tải phạm vi...</p>
         )}
       </Card>
-      {pdfPreviewUrl && (
-        <Card title="Xem trước báo cáo">
+      <Card title="Xem trước báo cáo">
+        {pdfPreviewUrl ? (
           <iframe
             className="h-[70vh] w-full rounded-control border border-border"
             src={pdfPreviewUrl}
             title="Xem trước báo cáo PDF"
           />
-        </Card>
-      )}
+        ) : (
+          <p className="rounded-control border border-dashed border-border-strong p-10 text-center text-body text-text-secondary">
+            Bấm &quot;Xem trước PDF&quot; để xem báo cáo ngay tại đây trước khi tải về.
+          </p>
+        )}
+      </Card>
     </main>
   );
 }

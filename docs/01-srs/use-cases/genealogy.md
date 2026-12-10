@@ -375,7 +375,7 @@ Tất cả API nằm dưới `/api/v1`, tên tài nguyên số nhiều, theo `do
 | GET | `/families/{familyId}/branch-heads` | Trưởng chi của từng chi (chọn tay hoặc theo dòng) | UC-GEN-02 | MEMBER đã xác minh trở lên (BR-GEN-29) |
 | PUT | `/branches/{branchId}/head` | Chọn tay trưởng chi (kể cả người chưa có tài khoản) | UC-GEN-02 | Trưởng họ, SYSTEM_ADMIN (BR-GEN-29) |
 | DELETE | `/branches/{branchId}` | Xóa mềm chi họ | UC-GEN-02 | BRANCH_ADMIN, SYSTEM_ADMIN |
-| GET | `/families/{familyId}/persons` | Danh sách thành viên (phân trang, lọc) | UC-GEN-03 | MEMBER đã xác minh trở lên |
+| GET | `/families/{familyId}/persons` | Danh sách thành viên (phân trang; lọc theo họ tên `q`, chi `branchId`, trạng thái còn sống/đã mất `isDeceased`) | UC-GEN-03 | MEMBER đã xác minh trở lên |
 | POST | `/families/{familyId}/persons` | Thêm thành viên | UC-GEN-03 | BRANCH_ADMIN, SYSTEM_ADMIN |
 | GET | `/persons/me` | Hồ sơ gắn với tài khoản đang đăng nhập (trang cá nhân) | UC-GEN-03 | MEMBER đã xác minh trở lên |
 | GET | `/persons/{personId}` | Xem hồ sơ thành viên | UC-GEN-03 | MEMBER đã xác minh trở lên |

@@ -2,9 +2,10 @@
 
 import Link from 'next/link';
 import { useState, type FormEvent } from 'react';
-import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation } from '@tanstack/react-query';
 import { AccessState, useHeritageAccess } from '@/components/heritage/HeritageAccess';
-import { errorText, selectClass, yearOf } from '@/components/genealogy/RelationModal';
+import { errorText } from '@/components/genealogy/RelationModal';
+import { PersonPicker } from '@/components/genealogy/PersonPicker';
 import { Button } from '@/components/ui/Button';
 import { aiApi } from '@/services/ai';
 import { genealogyApi, type Relationship } from '@/services/genealogy';
@@ -77,6 +78,13 @@ export default function RelationshipPage() {
         </form>
       )}
 
+      {familyId && !result && !relation.isPending && (
+        <p className="rounded-card border border-dashed border-border-strong p-5 text-body text-text-secondary">
+          Kết quả sẽ hiện ở đây: A là gì của B, tổ tiên chung, đường đi giữa hai người và sơ đồ nhỏ.
+          Từ kết quả có thể mở cây gia phả hoặc nhờ AI giải thích.
+        </p>
+      )}
+
       {result && (
         <section aria-label="Kết quả" role="status"
           className="space-y-3 rounded-card border border-border bg-surface p-4 shadow-card md:p-5">
@@ -120,49 +128,6 @@ export default function RelationshipPage() {
 
 function ancestorName(result: Relationship) {
   return result.path?.find((step) => step.id === result.commonAncestorId)?.fullName;
-}
-
-/** Chọn người trong cả dòng họ: gõ tên để lọc (tìm không dấu, SCRUM-102), API trả tối đa 100 người mỗi lần. */
-function PersonPicker({ label, familyId, value, exclude, onChange }: {
-  label: string;
-  familyId: string;
-  value: string;
-  exclude: string;
-  onChange: (id: string) => void;
-}) {
-  const [q, setQ] = useState('');
-  const people = useQuery({
-    queryKey: ['persons-pick', familyId, q.trim()],
-    queryFn: () => genealogyApi.persons(familyId, { q: q.trim() || undefined, page: 0, size: 100, sort: 'fullName,asc' }),
-    placeholderData: keepPreviousData,
-  });
-  const options = people.data?.items.filter((p) => p.id !== exclude) ?? [];
-  const more = (people.data?.meta.total ?? 0) > (people.data?.items.length ?? 0);
-  // Người đã chọn có thể không còn trong kết quả lọc mới; vẫn giữ trong danh sách để ô chọn không trống.
-  const chosen = useQuery({
-    queryKey: ['person', value],
-    queryFn: () => genealogyApi.person(value),
-    enabled: Boolean(value) && !options.some((p) => p.id === value),
-  });
-
-  return (
-    <div className="grid gap-2">
-      <label className="grid gap-1 text-label">{label}
-        <select className={selectClass} value={value} disabled={!people.data} onChange={(e) => onChange(e.target.value)}>
-          <option value="">{!people.data ? 'Đang tải...' : options.length ? 'Chọn người' : 'Không tìm thấy ai'}</option>
-          {chosen.data && !options.some((p) => p.id === value) && (
-            <option value={value}>{chosen.data.fullName}</option>
-          )}
-          {options.map((p) => <option key={p.id} value={p.id}>{p.fullName}{yearOf(p) ? ` (${yearOf(p)})` : ''}</option>)}
-        </select>
-      </label>
-      <input aria-label={`Lọc ${label} theo tên`} maxLength={100} value={q} placeholder="Gõ tên để lọc"
-        onChange={(e) => setQ(e.target.value)}
-        className="h-[42px] w-full rounded-control border border-border bg-surface px-3 text-body" />
-      {more && <p className="text-caption text-text-secondary">Chỉ hiện 100 người đầu, gõ tên để tìm người khác.</p>}
-      {people.isError && <p role="alert" className="text-body text-error">{errorText(people.error)}</p>}
-    </div>
-  );
 }
 
 function PersonChip({ name, onPath = true }: { name?: string; onPath?: boolean }) {

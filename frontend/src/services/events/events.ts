@@ -40,6 +40,10 @@ export const eventsApi = {
       sort: 'createdAt,desc',
       ...(rsvpStatus ? { rsvpStatus } : {}),
     }),
+  /** BR-EVT-03: người tạo hoặc quản trị trong phạm vi; thêm trùng trả 409 CONFLICT_001. */
+  addParticipant: (eventId: string, userId: string) =>
+    api.post<Participant>('/events/' + eventId + '/participants', { userId }),
+  removeParticipant: (participantId: string) => api.delete('/participants/' + participantId),
   updateAttendance: (eventId: string, participantId: string, attended: boolean) =>
     api.put<Participant>(`/events/${eventId}/participants/${participantId}/attendance`, {
       attended,

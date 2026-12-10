@@ -114,6 +114,9 @@ public class EndpointRoles {
             Map.entry("PATCH /announcements/{}", ADMINS),
             Map.entry("DELETE /announcements/{}", ADMINS),
             Map.entry("POST /content-reports", List.of("MEMBER", "BRANCH_ADMIN")),
+            // Trưởng họ, trưởng chi xử lý báo cáo trong phạm vi (UC-AUTH-09 luồng 2c); kiểm ở ContentReportService.
+            Map.entry("GET /content-reports", List.of("BRANCH_ADMIN")),
+            Map.entry("PATCH /content-reports/{}", List.of("BRANCH_ADMIN")),
             // Quản trị (auth.yaml, UC-AUTH-08, 09): chỉ SYSTEM_ADMIN, kiểm ở AdminService.
             Map.entry("GET /admin/users", SYSTEM_ADMIN),
             Map.entry("GET /admin/users/{}", SYSTEM_ADMIN),

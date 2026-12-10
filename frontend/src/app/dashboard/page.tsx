@@ -1,15 +1,14 @@
 'use client';
 
 import { useMemo, useState } from 'react';
+import { Calendar, Layers, MessageSquare, Users, type LucideIcon } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import {
   Bar,
   BarChart,
   CartesianGrid,
   Cell,
-  Legend,
-  Line,
-  LineChart,
+  LabelList,
   Pie,
   PieChart,
   ResponsiveContainer,
@@ -44,8 +43,43 @@ const dateFormatter = new Intl.DateTimeFormat('vi-VN', {
   hour: '2-digit',
   minute: '2-digit',
 });
+/** Thẻ số có biểu tượng ở góc và dòng ghi chú (học từ shadcn-admin features/dashboard/index.tsx). */
+function Kpi({ label, icon: Icon, value, note }: { label: string; icon: LucideIcon; value: string; note: string }) {
+  return (
+    <div className="space-y-2 rounded-card border border-border bg-surface p-4 shadow-card md:p-5">
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-caption font-medium text-text-secondary">{label}</p>
+        <Icon aria-hidden="true" size={18} strokeWidth={1.5} className="shrink-0 text-text-secondary" />
+      </div>
+      <p className="text-3xl font-semibold text-primary">{value}</p>
+      <p className="text-caption text-text-secondary">{note}</p>
+    </div>
+  );
+}
+
 function chartEmpty(data: DashboardStatistics | undefined, values: number[]) {
   return !data || values.every((value) => value === 0);
+}
+
+/** Danh sách xếp hạng (học từ DashboardProgressBarCard của Tremor): tên không bị ngắt, thanh tính theo nhóm lớn nhất. */
+function RankList({ items }: { items: (readonly [string | null | undefined, number])[] }) {
+  const top = items.slice(0, 8);
+  const max = Math.max(1, ...top.map(([, count]) => count));
+  return (
+    <ul className="space-y-3">
+      {top.map(([name, count]) => (
+        <li key={name ?? ''}>
+          <div className="flex justify-between gap-3 text-body">
+            <span className="min-w-0 break-words">{name || 'Chưa rõ'}</span>
+            <span className="shrink-0 font-semibold">{count}</span>
+          </div>
+          <div className="mt-1 h-1.5 rounded-full bg-background">
+            <div className="h-full rounded-full bg-primary" style={{ width: `${(count / max) * 100}%` }} />
+          </div>
+        </li>
+      ))}
+    </ul>
+  );
 }
 
 /** Biểu đồ chỉ vẽ 8 mục đầu; "Xem thêm" mở danh sách đầy đủ (góp ý 16/11/2026). */
@@ -73,6 +107,7 @@ export default function DashboardPage() {
   const [selectedBranch, setSelectedBranch] = useState('');
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState('');
+  const [tab, setTab] = useState<'members' | 'activity'>('members');
   const membership = useQuery({ queryKey: ['app-shell-membership'], queryFn: getMyMembership });
   const profile = useQuery({ queryKey: ['app-shell-profile'], queryFn: getMyProfile });
   const isSystemAdmin = profile.data?.roles.includes('SYSTEM_ADMIN') ?? false;
@@ -120,7 +155,7 @@ export default function DashboardPage() {
         role="alert"
         className="rounded-card border border-error bg-error-soft p-4 text-body text-error"
       >
-        Chỉ quản trị viên gia đình hoặc trưởng chi mới được xem dashboard.
+        Chỉ trưởng họ, trưởng chi và quản trị hệ thống mới xem được thống kê.
       </p>
     );
   }
@@ -131,8 +166,14 @@ export default function DashboardPage() {
         { name: 'Nam', value: data.genderStats.MALE },
         { name: 'Nữ', value: data.genderStats.FEMALE },
         { name: 'Khác', value: data.genderStats.OTHER },
-      ]
+      ].filter((item) => item.value > 0)
     : [];
+  const genderTotal = genderData.reduce((sum, item) => sum + item.value, 0);
+  // Tuần gần nhất so với tuần liền trước, từ weeklyPosts (tự sắp theo weekStart cho chắc).
+  const weeks = [...(data?.weeklyPosts ?? [])].sort((a, b) => a.weekStart.localeCompare(b.weekStart));
+  const lastWeek = weeks.at(-1)?.postCount ?? 0;
+  const weekDiff = weeks.length >= 2 ? lastWeek - (weeks.at(-2)?.postCount ?? 0) : null;
+  const generations = data?.generationStats.filter((item) => item.count > 0).length ?? 0;
   const errors = [families.error, branches.error, statistics.error].filter(
     (error) => error instanceof Error,
   );
@@ -157,26 +198,12 @@ export default function DashboardPage() {
     <>
       <h1 className="text-page-title lg:sr-only">Thống kê</h1>
       <div className="space-y-5">
-      <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
+      {/* Mô tả, bộ lọc và nút xuất cùng một hàng (học từ shadcn-admin features/dashboard/index.tsx). */}
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
         <p className="text-body text-text-secondary">
           Theo dõi thành viên, hoạt động cộng đồng và sự kiện trong phạm vi được quản lý.
         </p>
-        <Button fullWidth={false} loading={exporting} disabled={!familyId} onClick={exportMembers}>
-          Xuất CSV thành viên
-        </Button>
-      </div>
-
-      {exportError && (
-        <p
-          role="alert"
-          className="rounded-card border border-error bg-error-soft p-4 text-body text-error"
-        >
-          Không xuất được CSV: {exportError}
-        </p>
-      )}
-
-      <Card title="Bộ lọc thống kê">
-        <div className="flex flex-col gap-4 md:flex-row">
+        <div className="flex flex-col gap-3 md:flex-row md:items-end">
           {isSystemAdmin && (
             <label className="flex flex-1 flex-col gap-2 text-label">
               Gia đình
@@ -214,8 +241,20 @@ export default function DashboardPage() {
               ))}
             </select>
           </label>
+          <Button fullWidth={false} loading={exporting} disabled={!familyId} onClick={exportMembers}>
+            Xuất CSV thành viên
+          </Button>
         </div>
-      </Card>
+      </div>
+
+      {exportError && (
+        <p
+          role="alert"
+          className="rounded-card border border-error bg-error-soft p-4 text-body text-error"
+        >
+          Không xuất được CSV: {exportError}
+        </p>
+      )}
 
       {errors.map((error) => (
         <p
@@ -232,32 +271,26 @@ export default function DashboardPage() {
 
       {data && (
         <>
-          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-            <Card title="Tổng thành viên">
-              <p className="text-3xl font-semibold text-primary">
-                {data.totalMembers.toLocaleString('vi-VN')}
-              </p>
-              <p className="mt-1 text-caption text-text-secondary">Bao gồm thành viên đã mất</p>
-            </Card>
-            <Card title="Nam">
-              <p className="text-3xl font-semibold text-primary">
-                {data.genderStats.MALE.toLocaleString('vi-VN')}
-              </p>
-              <p className="mt-1 text-caption text-text-secondary">Thành viên trong phạm vi lọc</p>
-            </Card>
-            <Card title="Nữ">
-              <p className="text-3xl font-semibold text-primary">
-                {data.genderStats.FEMALE.toLocaleString('vi-VN')}
-              </p>
-              <p className="mt-1 text-caption text-text-secondary">Thành viên trong phạm vi lọc</p>
-            </Card>
-            <Card title="Sự kiện sắp tới">
-              <p className="text-3xl font-semibold text-primary">{data.upcomingEvents.length}</p>
-              <p className="mt-1 text-caption text-text-secondary">Sự kiện gần nhất</p>
-            </Card>
+          <section aria-label="Số liệu chính" className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+            <Kpi label="Tổng thành viên" icon={Users} value={data.totalMembers.toLocaleString('vi-VN')} note="Bao gồm thành viên đã mất" />
+            <Kpi label="Số đời" icon={Layers} value={String(generations)} note="Số thế hệ có thành viên" />
+            <Kpi label="Bài đăng tuần gần nhất" icon={MessageSquare} value={String(lastWeek)}
+              note={weekDiff === null ? 'Chưa đủ số liệu để so sánh' : `${weekDiff >= 0 ? '+' : ''}${weekDiff} so với tuần trước`} />
+            <Kpi label="Sự kiện sắp tới" icon={Calendar} value={String(data.upcomingEvents.length)} note="Sự kiện gần nhất" />
+          </section>
+
+          <div role="tablist" aria-label="Nhóm thống kê" className="inline-flex gap-1 rounded-card bg-surface-muted p-1">
+            {([['members', 'Thành viên'], ['activity', 'Hoạt động']] as const).map(([value, label]) => (
+              <button key={value} type="button" role="tab" aria-selected={tab === value} onClick={() => setTab(value)}
+                className={`min-h-11 rounded-control px-4 text-label focus-visible:outline-2 focus-visible:outline-info ${
+                  tab === value ? 'bg-surface font-semibold text-text-primary shadow-card' : 'text-text-secondary hover:text-text-primary'}`}>
+                {label}
+              </button>
+            ))}
           </div>
 
-          <div className="grid gap-5 lg:grid-cols-2">
+          {tab === 'members' ? (
+          <div role="tabpanel" aria-label="Thành viên" className="grid gap-5 lg:grid-cols-2">
             <Card title="Thành viên theo thế hệ">
               {chartEmpty(
                 data,
@@ -271,7 +304,7 @@ export default function DashboardPage() {
                   <ResponsiveContainer width="100%" height="100%">
                     <BarChart
                       data={data.generationStats}
-                      margin={{ top: 8, right: 12, bottom: 8, left: 0 }}
+                      margin={{ top: 20, right: 12, bottom: 8, left: 0 }}
                     >
                       <CartesianGrid strokeDasharray="3 3" />
                       <XAxis
@@ -285,13 +318,14 @@ export default function DashboardPage() {
                         name="Thành viên"
                         fill={chartColors[0]}
                         radius={[5, 5, 0, 0]}
-                      />
+                      >
+                        <LabelList dataKey="count" position="top" className="fill-text-primary text-caption" />
+                      </Bar>
                     </BarChart>
                   </ResponsiveContainer>
                 </div>
               )}
             </Card>
-
             <Card title="Thành viên theo độ tuổi">
               {chartEmpty(
                 data,
@@ -305,7 +339,7 @@ export default function DashboardPage() {
                   <ResponsiveContainer width="100%" height="100%">
                     <BarChart
                       data={data.ageStats}
-                      margin={{ top: 8, right: 12, bottom: 8, left: 0 }}
+                      margin={{ top: 20, right: 12, bottom: 8, left: 0 }}
                     >
                       <CartesianGrid strokeDasharray="3 3" />
                       <XAxis dataKey="ageRange" />
@@ -314,41 +348,16 @@ export default function DashboardPage() {
                       <Bar
                         dataKey="count"
                         name="Thành viên"
-                        fill={chartColors[4]}
+                        fill={chartColors[0]}
                         radius={[5, 5, 0, 0]}
-                      />
+                      >
+                        <LabelList dataKey="count" position="top" className="fill-text-primary text-caption" />
+                      </Bar>
                     </BarChart>
                   </ResponsiveContainer>
                 </div>
               )}
             </Card>
-
-            <Card title="Cơ cấu giới tính">
-              {chartEmpty(
-                data,
-                genderData.map((item) => item.value),
-              ) ? (
-                <p className="py-10 text-center text-body text-text-secondary">
-                  Chưa có dữ liệu giới tính.
-                </p>
-              ) : (
-                <div className="h-72">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <PieChart>
-                      <Pie data={genderData} dataKey="value" nameKey="name" outerRadius={90} label>
-                        {genderData.map((item, index) => (
-                          <Cell key={item.name} fill={chartColors[index]} />
-                        ))}
-                      </Pie>
-                      <Tooltip />
-                      {/* Chữ chú thích dùng màu chữ chính: chữ vàng trên nền trắng chỉ đạt tương phản 2,3:1. */}
-                      <Legend formatter={(value) => <span className="text-text-primary">{value}</span>} />
-                    </PieChart>
-                  </ResponsiveContainer>
-                </div>
-              )}
-            </Card>
-
             <Card title="Nghề nghiệp" description="Không bao gồm hồ sơ của trẻ dưới 16 tuổi.">
               {chartEmpty(
                 data,
@@ -358,30 +367,10 @@ export default function DashboardPage() {
                   Chưa có hồ sơ nghề nghiệp.
                 </p>
               ) : (
-                <div className="h-72">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <BarChart
-                      data={data.professionStats.slice(0, 8)}
-                      layout="vertical"
-                      margin={{ left: 18 }}
-                    >
-                      <CartesianGrid strokeDasharray="3 3" />
-                      <XAxis type="number" allowDecimals={false} />
-                      <YAxis type="category" dataKey="jobTitle" width={110} />
-                      <Tooltip />
-                      <Bar
-                        dataKey="count"
-                        name="Thành viên"
-                        fill={chartColors[1]}
-                        radius={[0, 5, 5, 0]}
-                      />
-                    </BarChart>
-                  </ResponsiveContainer>
-                </div>
+                <RankList items={data.professionStats.map((item) => [item.jobTitle, item.count] as const)} />
               )}
               <FullList items={data.professionStats.map((item) => [item.jobTitle, item.count] as const)} unit="nghề" />
             </Card>
-
             <Card title="Nơi ở" description="Không bao gồm hồ sơ của trẻ dưới 16 tuổi.">
               {chartEmpty(
                 data,
@@ -391,38 +380,63 @@ export default function DashboardPage() {
                   Chưa có dữ liệu nơi ở.
                 </p>
               ) : (
-                <div className="h-72">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <BarChart
-                      data={data.locationStats.slice(0, 8)}
-                      layout="vertical"
-                      margin={{ left: 18 }}
-                    >
-                      <CartesianGrid strokeDasharray="3 3" />
-                      <XAxis type="number" allowDecimals={false} />
-                      <YAxis type="category" dataKey="location" width={110} />
-                      <Tooltip />
-                      <Bar
-                        dataKey="count"
-                        name="Thành viên"
-                        fill={chartColors[2]}
-                        radius={[0, 5, 5, 0]}
-                      />
-                    </BarChart>
-                  </ResponsiveContainer>
-                </div>
+                <RankList items={data.locationStats.map((item) => [item.location, item.count] as const)} />
               )}
               <FullList items={data.locationStats.map((item) => [item.location, item.count] as const)} unit="nơi ở" />
             </Card>
-
-            <Card title="Bài đăng theo tuần" description="8 tuần gần nhất, theo múi giờ Việt Nam.">
+            <Card title="Cơ cấu giới tính" className="lg:col-span-2">
+              {chartEmpty(
+                data,
+                genderData.map((item) => item.value),
+              ) ? (
+                <p className="py-10 text-center text-body text-text-secondary">
+                  Chưa có dữ liệu giới tính.
+                </p>
+              ) : (
+                <div className="flex flex-col items-center gap-4 md:flex-row md:justify-center md:gap-8">
+                  <div className="relative h-56 w-56">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <PieChart>
+                        <Pie data={genderData} dataKey="value" nameKey="name" innerRadius={62} outerRadius={90} paddingAngle={2}>
+                          {genderData.map((item, index) => (
+                            <Cell key={item.name} fill={chartColors[index]} />
+                          ))}
+                        </Pie>
+                        <Tooltip />
+                      </PieChart>
+                    </ResponsiveContainer>
+                    {/* Tổng ở giữa vành (học từ chart-pie-donut-text.tsx của shadcn/ui). */}
+                    <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
+                      <span className="text-3xl font-semibold text-text-primary">{genderTotal}</span>
+                      <span className="text-caption text-text-secondary">thành viên</span>
+                    </div>
+                  </div>
+                  <ul className="space-y-2">
+                    {genderData.map((item, index) => (
+                      <li key={item.name} className="flex items-center gap-2 text-body">
+                        <span aria-hidden="true" className="h-3 w-3 rounded-full" style={{ backgroundColor: chartColors[index] }} />
+                        <span className="font-semibold">{item.name}</span>
+                        <span className="text-text-secondary">
+                          {item.value} · {Math.round((item.value / genderTotal) * 100)}%
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </Card>
+          </div>
+          ) : (
+          <div role="tabpanel" aria-label="Hoạt động" className="grid gap-5 lg:grid-cols-7">
+            <div className="min-w-0 lg:col-span-4">
+            <Card title="Bài đăng theo tuần" description={`8 tuần gần nhất, theo múi giờ Việt Nam. Tổng: ${weeks.reduce((sum, week) => sum + week.postCount, 0)} bài.`}>
               <div className="h-72">
                 <ResponsiveContainer width="100%" height="100%">
-                  <LineChart
+                  <BarChart
                     data={data.weeklyPosts}
-                    margin={{ top: 8, right: 12, bottom: 8, left: 0 }}
+                    margin={{ top: 20, right: 12, bottom: 8, left: 0 }}
                   >
-                    <CartesianGrid strokeDasharray="3 3" />
+                    <CartesianGrid strokeDasharray="3 3" vertical={false} />
                     <XAxis
                       dataKey="weekStart"
                       tickFormatter={(value: string) =>
@@ -435,17 +449,15 @@ export default function DashboardPage() {
                     />
                     <YAxis allowDecimals={false} />
                     <Tooltip />
-                    <Line
-                      dataKey="postCount"
-                      name="Bài đăng"
-                      stroke={chartColors[3]}
-                      strokeWidth={3}
-                    />
-                  </LineChart>
+                    <Bar dataKey="postCount" name="Bài đăng" fill={chartColors[0]} radius={[5, 5, 0, 0]}>
+                      <LabelList dataKey="postCount" position="top" className="fill-text-primary text-caption" />
+                    </Bar>
+                  </BarChart>
                 </ResponsiveContainer>
               </div>
             </Card>
-
+            </div>
+            <div className="min-w-0 lg:col-span-3">
             <Card title="Sự kiện sắp tới">
               {data.upcomingEvents.length ? (
                 <ul className="divide-y divide-border">
@@ -464,7 +476,9 @@ export default function DashboardPage() {
                 </p>
               )}
             </Card>
+            </div>
           </div>
+          )}
         </>
       )}
     </div>

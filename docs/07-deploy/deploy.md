@@ -154,3 +154,18 @@ Compose hiện không đặt Nginx trước backend: trình duyệt gọi API tr
 | Script seed bị chặn bởi ExecutionPolicy           | Dùng đúng lệnh có `-ExecutionPolicy Bypass` ở mục 3.                          |
 | Chatbot / tóm tắt AI không phản hồi               | Kiểm tra `GEMINI_API_KEY` đã điền chưa, rồi `docker compose logs backend`.    |
 | Muốn làm lại từ đầu                               | `docker compose down -v`                                                      |
+
+### 5. Chạy test backend trên máy khi cổng 5432 đã bị dùng
+
+`mvn -B verify` cần một PostgreSQL có pgvector giống CI (`.github/workflows/ci.yml`: ảnh `pgvector/pgvector:pg16`, cơ sở dữ liệu, tài khoản và mật khẩu đều là `familyconnect`, chỉ dùng cho test). Mặc định backend nối `localhost:5432`; nếu máy đã có PostgreSQL khác chiếm cổng này thì chạy cơ sở dữ liệu test ở cổng khác rồi trỏ backend sang bằng biến `SPRING_DATASOURCE_*`:
+
+```bash
+docker run -d --name fc-test-pg -e POSTGRES_DB=familyconnect -e POSTGRES_USER=familyconnect \
+  -e POSTGRES_PASSWORD=familyconnect -p 127.0.0.1:25432:5432 pgvector/pgvector:pg16
+cd backend
+SPRING_DATASOURCE_URL=jdbc:postgresql://127.0.0.1:25432/familyconnect \
+SPRING_DATASOURCE_USERNAME=familyconnect SPRING_DATASOURCE_PASSWORD=familyconnect mvn -B verify
+docker rm -f fc-test-pg
+```
+
+Trên Windows, một số dải cổng bị hệ điều hành giữ riêng (xem bằng `netsh interface ipv4 show excludedportrange protocol=tcp`); Docker báo lỗi khi mở cổng nằm trong dải đó, khi ấy chọn cổng khác (ví dụ 25432). Trong PowerShell đặt biến bằng `$env:SPRING_DATASOURCE_URL = "..."` trước lệnh `mvn`.

@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { Avatar } from '@/components/genealogy/PersonNode';
 import { useMemo, useState, type FormEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { AccessState, useHeritageAccess } from '@/components/heritage/HeritageAccess';
@@ -168,22 +169,22 @@ export default function DirectoryPage() {
                   <li key={member.id}>
                     <Link
                       href={`/persons/${member.id}`}
-                      className="block rounded-card border border-border bg-surface p-5 shadow-card transition-colors hover:border-secondary"
+                      className="flex h-full items-start gap-3 rounded-card border border-border bg-surface p-4 shadow-card transition-colors hover:border-secondary"
                     >
-                      <span className="text-section-title">{member.fullName}</span>
-                      <span className="mt-2 block text-caption text-text-secondary">
-                        {member.relationship || 'Chưa có thông tin quan hệ'}
-                        {member.birthYear ? ` · Sinh năm ${member.birthYear}` : ''}
-                      </span>
-                      <span className="mt-3 block text-body">
-                        {member.jobTitle || 'Chưa có thông tin nghề nghiệp'}
-                        {member.location ? ` · ${member.location}` : ''}
-                      </span>
-                      {member.generation != null && (
-                        <span className="mt-2 block text-caption text-text-secondary">
-                          Thế hệ {member.generation}
+                      <Avatar name={member.fullName} />
+                      <span className="min-w-0">
+                        <span className="block text-section-title">{member.fullName}</span>
+                        {/* Chỉ hiện thông tin đã có; trường trống thì bỏ hẳn, không lặp "Chưa có thông tin". */}
+                        <span className="mt-1 block text-caption text-text-secondary">
+                          {[member.relationship, member.birthYear && `Sinh năm ${member.birthYear}`,
+                            member.generation != null && `Thế hệ ${member.generation}`].filter(Boolean).join(' · ')}
                         </span>
-                      )}
+                        {(member.jobTitle || member.location) && (
+                          <span className="mt-2 block text-body">
+                            {[member.jobTitle, member.location].filter(Boolean).join(' · ')}
+                          </span>
+                        )}
+                      </span>
                     </Link>
                   </li>
                 ))}

@@ -2,38 +2,43 @@
 
 import { Search } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
+import { useAdminFamily } from '@/components/admin/AdminFamilyPicker';
 
 export function SemanticSearchBox({ systemAdmin = false }: { systemAdmin?: boolean }) {
   const router = useRouter();
   const [query, setQuery] = useState('');
-  const [familyId, setFamilyId] = useState('');
+  // Quản trị hệ thống tìm trong gia đình đang chọn ở ô "Đang xem" trên header.
+  const familyId = useAdminFamily() ?? '';
+  // Màn hẹp (dưới 768px) ô tìm chỉ rộng khoảng 150px: dùng gợi ý ngắn để chữ không bị cắt.
+  const [narrow, setNarrow] = useState(false);
+  useEffect(() => {
+    const media = window.matchMedia('(max-width: 767px)');
+    const update = () => setNarrow(media.matches);
+    update();
+    media.addEventListener('change', update);
+    return () => media.removeEventListener('change', update);
+  }, []);
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const value = query.trim();
     if (value) {
       const params = new URLSearchParams({ q: value });
-      if (systemAdmin && familyId.trim()) params.set('familyId', familyId.trim());
+      if (systemAdmin && familyId) params.set('familyId', familyId);
       router.push(`/search?${params.toString()}`);
     }
   }
 
   return (
     <form onSubmit={submit} role="search" className="flex w-full max-w-2xl items-center gap-2">
-      {systemAdmin && (
-        <label className="sr-only" htmlFor="search-family-id">ID gia đình cần tìm</label>
-      )}
-      {systemAdmin && (
-        <input id="search-family-id" value={familyId} onChange={(event) => setFamilyId(event.target.value)} placeholder="ID gia đình" className="min-h-11 w-36 rounded-control border border-border-strong bg-background px-2 text-caption" />
-      )}
       <label className="sr-only" htmlFor="global-semantic-search">Tìm kiếm trong gia đình</label>
       <input
         id="global-semantic-search"
         value={query}
         onChange={(event) => setQuery(event.target.value)}
         maxLength={500}
-        placeholder="Tìm người, bài đăng, tài liệu…"
+        placeholder={narrow ? 'Tìm kiếm…' : 'Tìm người, bài đăng, tài liệu…'}
         className="min-h-11 min-w-0 flex-1 rounded-control border border-border-strong bg-background px-3 text-body outline-none focus:border-info focus:ring-2 focus:ring-info/30"
       />
       <button

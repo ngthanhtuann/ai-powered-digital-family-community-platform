@@ -11,7 +11,9 @@ import { TextField } from '@/components/ui/TextField';
 import { branchesOf, familyRolesApi, memberRoleLabel, PAGE_SIZE, type FamilyAccount, type MemberRole } from '@/services/admin';
 import { genealogyApi, type BranchHead, type Person } from '@/services/genealogy';
 import { ResetCodeModal } from '@/components/admin/ResetCodeModal';
-import { AdminFamilyPicker, useAdminFamily } from '@/components/admin/AdminFamilyPicker';
+import { ActionMenu } from '@/components/ui/ActionMenu';
+import { AdminFamilyPicker, setAdminFamily, useAdminFamily } from '@/components/admin/AdminFamilyPicker';
+import { useConfirm } from '@/components/ui/ConfirmDialog';
 
 const selectClass = 'h-[42px] w-full rounded-control border border-border-strong bg-surface-muted px-3 text-body '
   + 'text-text-primary outline-none focus-visible:outline-2 focus-visible:outline-info';
@@ -172,12 +174,114 @@ function InviteModal({ familyId, person, branchName, onClose }: {
   );
 }
 
+/** UC-GEN-01: sửa tên, mô tả dòng họ. */
+function FamilyFormModal({ familyId, name: initialName, description: initialDescription, onClose }: {
+  familyId: string; name: string; description: string; onClose: () => void;
+}) {
+  const cache = useQueryClient();
+  const [name, setName] = useState(initialName);
+  const [description, setDescription] = useState(initialDescription);
+  const save = useMutation({
+    mutationFn: () => genealogyApi.updateFamily(familyId, { name: name.trim(), description: description.trim() || null }),
+    onSuccess: async () => {
+      await Promise.all(['family', 'dashboard-families'].map((key) => cache.invalidateQueries({ queryKey: [key] })));
+      onClose();
+    },
+  });
+  return (
+    <Modal open title="Sửa thông tin dòng họ" onClose={onClose}>
+      <form className="grid gap-4" onSubmit={(e) => { e.preventDefault(); save.mutate(); }}>
+        <TextField label="Tên dòng họ" required maxLength={150} value={name} onChange={(e) => setName(e.target.value)} />
+        <label className="grid gap-1.5 text-label">Mô tả (không bắt buộc)
+          <textarea rows={4} value={description} onChange={(e) => setDescription(e.target.value)}
+            className="w-full rounded-control border border-border-strong bg-surface-muted px-3 py-2 text-body text-text-primary outline-none focus-visible:outline-2 focus-visible:outline-info" />
+        </label>
+        {save.isError && <p role="alert" className="text-body text-error">{errorText(save.error)}</p>}
+        <Button type="submit" loading={save.isPending} disabled={!name.trim()}>Lưu</Button>
+      </form>
+    </Modal>
+  );
+}
+
+/** UC-GEN-01: trưởng họ, quản trị sửa; chỉ quản trị xóa, và chỉ khi dòng họ không còn ai (BR-GEN-09, GEN_001). */
+function FamilyCard({ familyId, canDelete }: { familyId: string; canDelete: boolean }) {
+  const cache = useQueryClient();
+  const [editing, setEditing] = useState(false);
+  const [confirm, confirmDialog] = useConfirm();
+  const family = useQuery({ queryKey: ['family', familyId], queryFn: () => genealogyApi.family(familyId) });
+  const remove = useMutation({
+    mutationFn: () => genealogyApi.deleteFamily(familyId),
+    onSuccess: async () => {
+      setAdminFamily('');
+      await cache.invalidateQueries({ queryKey: ['dashboard-families'] });
+    },
+  });
+  const data = family.data;
+  const askDelete = async () => {
+    if (await confirm({
+      title: 'Xóa dòng họ?',
+      message: `Dòng họ “${data?.name}” sẽ bị xóa khỏi hệ thống. Chỉ xóa được khi gia phả không còn ai; muốn xóa thì gỡ hết thành viên trước.`,
+      confirmText: 'Xóa dòng họ', danger: true,
+    })) remove.mutate();
+  };
+  return (
+    <section aria-labelledby="dong-ho" className="rounded-card border border-border bg-surface p-4">
+      {family.isPending && <p className="text-body text-text-secondary">Đang tải thông tin dòng họ...</p>}
+      {family.isError && (
+        <div role="alert" className="space-y-2">
+          <p className="text-body text-error">{errorText(family.error)}</p>
+          <Button variant="secondary" fullWidth={false} onClick={() => void family.refetch()}>Thử lại</Button>
+        </div>
+      )}
+      {data && (
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-caption text-text-secondary">Dòng họ</p>
+            <h2 id="dong-ho" className="text-section-title break-words">{data.name}</h2>
+            <p className="mt-1 whitespace-pre-wrap break-words text-body text-text-secondary">{data.description || 'Chưa có mô tả.'}</p>
+          </div>
+          <div className="flex items-center gap-2">
+            <Button fullWidth={false} variant="secondary" onClick={() => setEditing(true)}>Sửa thông tin</Button>
+            {canDelete && (
+              <ActionMenu label={`Thao tác khác với dòng họ ${data.name}`}
+                items={[{ label: 'Xóa dòng họ', onSelect: () => void askDelete() }]} />
+            )}
+          </div>
+        </div>
+      )}
+      {remove.isError && <p role="alert" className="mt-2 text-body text-error">{errorText(remove.error)}</p>}
+      {editing && data && (
+        <FamilyFormModal familyId={familyId} name={data.name ?? ''} description={data.description ?? ''}
+          onClose={() => setEditing(false)} />
+      )}
+      {confirmDialog}
+    </section>
+  );
+}
+
+// Danh sách mời mặc định chỉ hiện vài người đầu để bảng tài khoản bên dưới không bị đẩy quá xa.
+const INVITE_PREVIEW = 5;
+
 /** SCRUM-137: xem phân công theo chi; chi chưa có trưởng chi hiện "Chưa có" kèm nút chọn; mời người chưa có tài khoản. */
 function BranchOverview({ familyId }: { familyId: string }) {
   const [q, setQ] = useState('');
   const [picking, setPicking] = useState<BranchItem | null>(null);
   const [editing, setEditing] = useState<BranchItem | 'new' | null>(null);
   const [inviting, setInviting] = useState<Person | null>(null);
+  const [showAllInvites, setShowAllInvites] = useState(false);
+  const cache = useQueryClient();
+  const [confirm, confirmDialog] = useConfirm();
+  const removeBranch = useMutation({
+    mutationFn: (branchId: string) => genealogyApi.deleteBranch(branchId),
+    onSuccess: () => Promise.all(['branches', 'branch-heads', 'members', 'tree'].map((key) => cache.invalidateQueries({ queryKey: [key] }))),
+  });
+  const askDeleteBranch = async (branch: BranchItem) => {
+    if (await confirm({
+      title: `Xóa ${branch.name}?`,
+      message: `${branch.name} sẽ bị xóa khỏi dòng họ. Chỉ xóa được chi không còn thành viên và không còn chi con (BR-GEN-09).`,
+      confirmText: 'Xóa chi', danger: true,
+    })) removeBranch.mutate(branch.id ?? '');
+  };
   // shortcut: lấy tối đa 100 tài khoản, 100 chi, 100 người (giới hạn size của API); dòng họ lớn hơn cần phân trang.
   const accounts = useQuery({ queryKey: ['family-accounts', familyId, 'all'], queryFn: () => familyRolesApi.accounts(familyId, 0, 100) });
   const branches = useQuery({ queryKey: ['branches', familyId], queryFn: () => branchesOf(familyId) });
@@ -198,19 +302,20 @@ function BranchOverview({ familyId }: { familyId: string }) {
 
   return (
     <section className="space-y-4" aria-labelledby="theo-chi">
-      <h2 id="theo-chi" className="text-section-title">Theo chi</h2>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 id="theo-chi" className="text-section-title">Theo chi</h2>
+        <Button fullWidth={false} onClick={() => setEditing('new')}>Thêm chi</Button>
+      </div>
       <TextField label="Tìm theo tên người hoặc tên chi" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ví dụ: Nguyễn Văn An" />
       {(accounts.isPending || branches.isPending) && <p className="text-body text-text-secondary">Đang tải...</p>}
       {failed && <p role="alert" className="text-body text-error">{errorText(failed)}</p>}
+      {removeBranch.isError && <p role="alert" className="text-body text-error">{errorText(removeBranch.error)}</p>}
 
       <div className="rounded-card border border-border bg-surface p-4">
         <p className="text-label">Trưởng họ</p>
         <p className="mt-1 text-body">{heads.length ? heads.map((h) => h.fullName).join(', ') : 'Chưa có'}</p>
       </div>
 
-      <div className="flex justify-end">
-        <Button fullWidth={false} onClick={() => setEditing('new')}>Thêm chi</Button>
-      </div>
       <ul className="divide-y divide-border rounded-card border border-border bg-surface" aria-label="Các chi">
         {branches.isSuccess && rows.length === 0 && (
           <li className="p-4 text-body text-text-secondary">{q ? 'Không có chi phù hợp.' : 'Dòng họ chưa có chi nào.'}</li>
@@ -235,6 +340,8 @@ function BranchOverview({ familyId }: { familyId: string }) {
                 <Button fullWidth={false} variant="secondary" onClick={() => setPicking(branch)}>
                   {head?.headPersonName ? 'Đổi trưởng chi' : 'Chọn trưởng chi'}
                 </Button>
+                <ActionMenu label={`Thao tác khác với ${branch.name}`}
+                  items={[{ label: 'Xóa chi', onSelect: () => void askDeleteBranch(branch) }]} />
               </div>
             </li>
           );
@@ -242,12 +349,12 @@ function BranchOverview({ familyId }: { familyId: string }) {
       </ul>
 
       <div className="space-y-2">
-        <h3 className="text-label">Người trong gia phả chưa có tài khoản</h3>
+        <h3 className="text-label">Người trong gia phả chưa có tài khoản{toInvite.length ? ` (${toInvite.length})` : ''}</h3>
         {persons.isSuccess && toInvite.length === 0 && (
           <p className="text-body text-text-secondary">Không có ai cần mời (người còn sống, từ 16 tuổi, chưa có tài khoản).</p>
         )}
         <ul className="divide-y divide-border rounded-card border border-border bg-surface">
-          {toInvite.map((p) => (
+          {(showAllInvites || q ? toInvite : toInvite.slice(0, INVITE_PREVIEW)).map((p) => (
             <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 p-3">
               <div className="min-w-0">
                 <p className="text-label">{p.fullName}</p>
@@ -257,6 +364,12 @@ function BranchOverview({ familyId }: { familyId: string }) {
             </li>
           ))}
         </ul>
+        {!q && toInvite.length > INVITE_PREVIEW && (
+          <Button fullWidth={false} variant="secondary" aria-expanded={showAllInvites}
+            onClick={() => setShowAllInvites((v) => !v)}>
+            {showAllInvites ? 'Thu gọn' : `Xem thêm ${toInvite.length - INVITE_PREVIEW} người`}
+          </Button>
+        )}
       </div>
 
       {editing && <BranchFormModal familyId={familyId} branch={editing === 'new' ? undefined : editing} branches={branchList}
@@ -265,6 +378,7 @@ function BranchOverview({ familyId }: { familyId: string }) {
         onClose={() => setPicking(null)} />}
       {inviting && <InviteModal familyId={familyId} person={inviting} branchName={branchName(inviting.branchId)}
         onClose={() => setInviting(null)} />}
+      {confirmDialog}
     </section>
   );
 }
@@ -293,11 +407,12 @@ export default function FamilyRolesPage() {
       render: (a) => a.userId === myId
         ? <span className="text-caption text-text-secondary">Tài khoản của bạn</span>
         : (
-          <div className="flex flex-wrap gap-2">
+          <div className="flex items-center gap-2">
             <Button fullWidth={false} variant="secondary" onClick={() => setEditing(a)}>Phân công</Button>
             {/* BR-AUTH-24: trưởng họ không cấp mã cho trưởng họ khác; quản trị thì được. */}
             {(access.isSystemAdmin || a.role !== 'BRANCH_ADMIN' || a.branchId) && (
-              <Button fullWidth={false} variant="secondary" onClick={() => setResetting(a)}>Cấp mã đặt lại mật khẩu</Button>
+              <ActionMenu label={`Thao tác khác với ${a.fullName}`}
+                items={[{ label: 'Cấp mã đặt lại mật khẩu', onSelect: () => setResetting(a) }]} />
             )}
           </div>
         ),
@@ -326,6 +441,7 @@ export default function FamilyRolesPage() {
       )}
       {list.isPending && list.fetchStatus !== 'idle' && <p className="text-body text-text-secondary">Đang tải danh sách...</p>}
       {list.isError && <p role="alert" className="text-body text-error">{errorText(list.error)}</p>}
+      {familyId && list.isSuccess && <FamilyCard familyId={familyId} canDelete={access.isSystemAdmin} />}
       {familyId && list.isSuccess && <BranchOverview familyId={familyId} />}
       {list.isSuccess && (
         <>

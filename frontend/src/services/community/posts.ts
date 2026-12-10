@@ -70,9 +70,23 @@ export const communityApi = {
     } satisfies Community['schemas']['ContentReportRequest']),
   postMedia: (postId: string, page: number) =>
     api.list<Media>('/posts/' + postId + '/media', { page, size: 20, sort: 'createdAt,desc' }),
+  /** Xóa mềm ảnh (BR-COM-10); ảnh đang được tài liệu lịch sử hoặc ảnh đại diện dùng trả 409 CONFLICT_001. */
+  deleteMedia: (id: string) => api.delete('/media/' + id),
   uploadPostMedia: (postId: string, file: File, onProgress?: (percent: number) => void) => {
     const form = new FormData();
     form.set('file', file);
     return api.upload<Media>('/posts/' + postId + '/media', form, onProgress);
   },
+};
+
+/** Trưởng họ, trưởng chi xử lý báo cáo trong phạm vi (UC-AUTH-09 luồng 2c, 2d). */
+export type ModerationReport = Community['schemas']['ModerationReport'];
+export type ModerationAction = Community['schemas']['ContentReportReviewRequest']['action'];
+export const moderationApi = {
+  reports: (params: { status: Community['schemas']['ReportStatus']; targetType?: Community['schemas']['ContentType']; page: number }) =>
+    api.list<ModerationReport>('/content-reports', { ...params, size: 20, sort: 'createdAt,desc' }),
+  review: (id: string, action: ModerationAction) =>
+    api.patch<ModerationReport>('/content-reports/' + id, {
+      action,
+    } satisfies Community['schemas']['ContentReportReviewRequest']),
 };

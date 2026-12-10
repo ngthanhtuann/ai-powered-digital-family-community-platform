@@ -36,6 +36,14 @@ public class JdbcContentReportStore {
     private static final String COLUMNS = "id, target_type, target_id, family_id, reporter_id, reason, "
             + "content_snippet, status, created_at, updated_at";
 
+    /** Chi của nội dung bị báo cáo (bình luận lấy theo bài đăng), tính trên một dòng content_report. */
+    private static final String TARGET_BRANCH = "(CASE content_report.target_type"
+            + " WHEN 'POST' THEN (SELECT branch_id FROM post WHERE id = content_report.target_id)"
+            + " WHEN 'COMMENT' THEN (SELECT p.branch_id FROM comment c JOIN post p ON p.id = c.post_id"
+            + " WHERE c.id = content_report.target_id)"
+            + " WHEN 'EVENT' THEN (SELECT branch_id FROM event WHERE id = content_report.target_id)"
+            + " WHEN 'ANNOUNCEMENT' THEN (SELECT branch_id FROM announcement WHERE id = content_report.target_id) END)";
+
     private static ContentReportView view(ResultSet rs, int reportCount) throws SQLException {
         return new ContentReportView(rs.getObject("id", UUID.class), ContentType.valueOf(rs.getString("target_type")),
                 rs.getObject("target_id", UUID.class), rs.getObject("family_id", UUID.class),
@@ -118,10 +126,22 @@ public class JdbcContentReportStore {
 
     /** Hàng đợi gộp theo nội dung (BR-AUTH-15): mỗi nội dung là báo cáo sớm nhất, kèm số lượt báo cáo. */
     public Page find(ReportStatus status, ContentType type, boolean ascending, int limit, long offset) {
+        return find(status, type, null, null, ascending, limit, offset);
+    }
+
+    /**
+     * Như trên, giới hạn trong một gia đình (familyId khác null) và các chi được xem (branchIds khác null; nội dung
+     * không thuộc chi nào thì bị loại). branchIds không được rỗng.
+     */
+    public Page find(ReportStatus status, ContentType type, UUID familyId, Collection<UUID> branchIds,
+                     boolean ascending, int limit, long offset) {
         var args = new MapSqlParameterSource().addValue("status", status.name())
-                .addValue("type", type == null ? null : type.name()).addValue("limit", limit).addValue("offset", offset);
+                .addValue("type", type == null ? null : type.name()).addValue("limit", limit).addValue("offset", offset)
+                .addValue("family", familyId).addValue("branches", branchIds);
         String where = " FROM content_report WHERE deleted_at IS NULL AND status=:status"
-                + (type == null ? "" : " AND target_type=:type");
+                + (type == null ? "" : " AND target_type=:type")
+                + (familyId == null ? "" : " AND family_id=:family")
+                + (branchIds == null ? "" : " AND " + TARGET_BRANCH + " IN (:branches)");
         long total = jdbc.queryForObject("SELECT COUNT(*) FROM (SELECT DISTINCT target_type, target_id" + where + ") t",
                 args, Long.class);
         String dir = ascending ? "ASC" : "DESC";
@@ -130,6 +150,27 @@ public class JdbcContentReportStore {
                 + " ORDER BY target_type, target_id, created_at, id) g ORDER BY created_at " + dir + ", id " + dir
                 + " LIMIT :limit OFFSET :offset", args, GROUPED);
         return new Page(items, total);
+    }
+
+    /** Các chi (khác null) của nội dung có báo cáo trong gia đình, để lọc theo phạm vi trưởng chi. */
+    public List<UUID> reportBranchIds(UUID familyId) {
+        return jdbc.queryForList("SELECT DISTINCT b FROM (SELECT " + TARGET_BRANCH + " AS b FROM content_report "
+                        + "WHERE family_id=:family AND deleted_at IS NULL) t WHERE b IS NOT NULL",
+                new MapSqlParameterSource("family", familyId), UUID.class);
+    }
+
+    /** Chi của nội dung bị báo cáo; null nếu nội dung thuộc cả gia đình. */
+    public UUID branchOfReport(UUID reportId) {
+        List<UUID> branch = jdbc.queryForList("SELECT " + TARGET_BRANCH + " FROM content_report WHERE id=:id",
+                new MapSqlParameterSource("id", reportId), UUID.class);
+        return branch.isEmpty() ? null : branch.get(0);
+    }
+
+    /** Người xử lý gần nhất của báo cáo (với báo cáo HIDDEN là người đã ẩn nội dung). */
+    public Optional<UUID> updatedBy(UUID reportId) {
+        return jdbc.queryForList("SELECT updated_by FROM content_report WHERE id=:id",
+                new MapSqlParameterSource("id", reportId), UUID.class).stream().filter(java.util.Objects::nonNull)
+                .findFirst();
     }
 
     /** Khóa dòng báo cáo để hai quản trị xử lý cùng lúc chỉ một người thành công. */

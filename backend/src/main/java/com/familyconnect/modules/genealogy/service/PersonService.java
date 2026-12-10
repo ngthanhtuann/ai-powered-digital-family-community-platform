@@ -85,12 +85,13 @@ public class PersonService implements PersonSearchIndex {
     }
 
     @Transactional(readOnly = true)
-    public ListResponse<PersonData> list(UUID familyId, String q, UUID branchId, int page, int size, String sort) {
+    public ListResponse<PersonData> list(UUID familyId, String q, UUID branchId, Boolean deceased, int page, int size,
+                                         String sort) {
         Viewer viewer = access.requireRead(familyId);
         requireFamily(familyId);
         // Escape ký tự đặc biệt của LIKE để "%" hay "_" người dùng gõ được tìm đúng nghĩa đen.
         String pattern = q == null || q.isBlank() ? null : LikePatterns.contains(q.trim());
-        Page<Person> found = personRepository.search(familyId, branchId, pattern,
+        Page<Person> found = personRepository.search(familyId, branchId, deceased, pattern,
                 Paging.of(page, size, sort, SORT_FIELDS));
         return ListResponse.of(found.map(p -> toData(p, viewer)).getContent(), page, size, found.getTotalElements());
     }

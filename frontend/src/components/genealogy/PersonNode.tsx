@@ -1,6 +1,7 @@
 import { memo, useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Handle, Position, type Node, type NodeProps } from '@xyflow/react';
+import type { RelationMode } from '@/components/genealogy/RelationModal';
 import { genealogyApi, type TreeNode } from '@/services/genealogy';
 
 export const PERSON_NODE_WIDTH = 176;
@@ -19,13 +20,19 @@ export type PersonNodeData = {
   onPath?: boolean;
   onToggle: (id: string) => void;
   onSelect: (id: string) => void;
+  /** Người quản lý: nút "+" dưới người đang chọn để thêm cha/mẹ, vợ/chồng, con ngay trên cây (BR-GEN-26). */
+  onAdd?: (id: string, mode: RelationMode) => void;
+  /** BR-GEN-27: đã đủ cha và mẹ thì không hiện "Thêm cha/mẹ". */
+  canAddParent?: boolean;
 };
 export type PersonFlowNode = Node<PersonNodeData, 'person'>;
 
-const GENDER: Record<string, { label: string; border: string; text: string }> = {
-  MALE: { label: 'Nam', border: 'border-tree-male', text: 'text-tree-male' },
-  FEMALE: { label: 'Nữ', border: 'border-tree-female', text: 'text-tree-female' },
+const GENDER: Record<string, { label: string; border: string; text: string; bg: string }> = {
+  MALE: { label: 'Nam', border: 'border-tree-male', text: 'text-tree-male', bg: 'bg-tree-male/10' },
+  FEMALE: { label: 'Nữ', border: 'border-tree-female', text: 'text-tree-female', bg: 'bg-tree-female/10' },
 };
+
+const ADD_SLOT = 'nodrag nopan min-h-11 whitespace-nowrap rounded-card border-2 border-dashed border-border-strong bg-surface px-3 text-label text-text-primary shadow-card hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-info';
 
 /** SCRUM-136: huy hiệu trưởng họ/chi, tương phản theo design-system.md mục 1.3. */
 const LEADER: Record<string, { label: string; className: string }> = {
@@ -67,8 +74,8 @@ export function Avatar({ mediaId, name, size = 'h-10 w-10' }: { mediaId?: string
 
 /** Node cây gia phả (SCRUM-52): màu viền theo giới tính luôn kèm nhãn chữ (design-system.md mục 1.2). */
 function PersonNode({ data }: NodeProps<PersonFlowNode>) {
-  const { person, hasLoadedChildren, collapsed, loading, selected, isMe, onPath, onToggle, onSelect } = data;
-  const gender = GENDER[person.gender ?? ''] ?? { label: 'Khác', border: 'border-border-strong', text: 'text-text-secondary' };
+  const { person, hasLoadedChildren, collapsed, loading, selected, isMe, onPath, onToggle, onSelect, onAdd, canAddParent } = data;
+  const gender = GENDER[person.gender ?? ''] ?? { label: 'Khác', border: 'border-border-strong', text: 'text-text-secondary', bg: 'bg-surface' };
   const leader = person.leaderRole ? LEADER[person.leaderRole] : undefined;
   const years = lifeSpan(person);
   const canOpen = person.hasMoreChildren || (hasLoadedChildren && collapsed);
@@ -81,28 +88,27 @@ function PersonNode({ data }: NodeProps<PersonFlowNode>) {
       style={{ width: PERSON_NODE_WIDTH, height: PERSON_NODE_HEIGHT }}
       className={`relative flex flex-col items-center justify-center gap-1 rounded-card border-4 px-2 text-center shadow-card ${gender.border} ${ring} ${
         person.isDeceased ? 'border-dashed' : ''
-      } ${isMe ? 'bg-info-soft shadow-overlay' : person.isDeceased ? 'bg-surface-muted' : 'bg-surface'} ${
-        onPath === false || person.divorced ? 'opacity-40' : ''}`}
+      } ${person.isDeceased ? 'bg-surface-muted' : `bg-surface ${gender.bg}`} ${isMe ? 'shadow-overlay' : ''} ${
+        onPath === false || (person.divorced && !selected) ? 'opacity-40' : ''}`}
     >
       {person.divorced && (
-        <span className="absolute -bottom-3 left-1/2 -translate-x-1/2 rounded-full bg-border-strong px-2 text-caption font-semibold text-surface">
+        <span className="absolute -bottom-3 left-2 rounded-full bg-border-strong px-2 text-caption font-semibold text-surface">
           Đã ly hôn
         </span>
       )}
-      {person.isDeceased && (
-        <span className="absolute -top-3 left-2 rounded-full bg-text-secondary px-2 text-caption font-semibold text-surface">
-          Đã mất
-        </span>
-      )}
-      {leader && (
-        <span className={`absolute -top-3 right-2 rounded-full px-2 text-caption font-semibold ${leader.className}`}>
-          {leader.label}
-        </span>
-      )}
-      {isMe && (
-        <span className="absolute -top-3 left-1/2 -translate-x-1/2 rounded-full bg-primary px-2 text-caption font-semibold text-cream-on-dark">
-          Bạn
-        </span>
+      {/* Các nhãn trên đỉnh xếp chung một hàng để "Bạn" không đè "Trưởng họ"/"Đã mất". */}
+      {(person.isDeceased || leader || isMe) && (
+        <div className="absolute -top-3 inset-x-2 flex justify-center gap-1 whitespace-nowrap">
+          {person.isDeceased && (
+            <span className="rounded-full bg-text-secondary px-2 text-caption font-semibold text-surface">Đã mất</span>
+          )}
+          {isMe && (
+            <span className="rounded-full bg-primary px-2 text-caption font-semibold text-cream-on-dark">Bạn</span>
+          )}
+          {leader && (
+            <span className={`rounded-full px-2 text-caption font-semibold ${leader.className}`}>{leader.label}</span>
+          )}
+        </div>
       )}
       <Handle type="target" position={Position.Top} isConnectable={false} />
       <button
@@ -115,9 +121,9 @@ function PersonNode({ data }: NodeProps<PersonFlowNode>) {
         className="nodrag flex max-w-full items-center gap-2 rounded-control text-left hover:bg-surface-muted disabled:cursor-not-allowed"
       >
         <Avatar mediaId={person.avatarMediaId} name={name} />
-        <span className="max-w-[112px] truncate text-label text-text-primary">{name}</span>
+        <span className="max-w-[112px] truncate text-label font-bold text-text-primary">{name}</span>
       </button>
-      <p className="text-caption text-text-secondary">
+      <p className="text-caption font-medium text-text-primary">
         <span className={`font-semibold ${gender.text}`}>{gender.label}</span>
         {person.generation ? ` · Đời ${person.generation}` : ''}
         {years ? ` · ${years}` : ''}
@@ -134,6 +140,20 @@ function PersonNode({ data }: NodeProps<PersonFlowNode>) {
         </button>
       )}
       <Handle type="source" position={Position.Bottom} isConnectable={false} />
+      {/* Ô nét đứt "Thêm…": cha/mẹ ở trên, con và vợ/chồng ở dưới (học từ family-chart addDatumRelsPlaceholders). */}
+      {selected && onAdd && !person.locked && (
+        <>
+          {canAddParent && (
+            <button type="button" onClick={() => onAdd(person.id ?? '', 'parent')}
+              className={`${ADD_SLOT} absolute bottom-full left-1/2 z-10 mb-5 -translate-x-1/2`}>+ Thêm cha/mẹ</button>
+          )}
+          {/* Vợ/chồng và con cùng một hàng dưới khung: ô bên phải sẽ đè lên khung vợ/chồng đứng sát cạnh. */}
+          <div className="absolute left-1/2 top-full z-10 mt-5 flex -translate-x-1/2 gap-2">
+            <button type="button" onClick={() => onAdd(person.id ?? '', 'child')} className={ADD_SLOT}>+ Thêm con</button>
+            <button type="button" onClick={() => onAdd(person.id ?? '', 'spouse')} className={ADD_SLOT}>+ Thêm vợ/chồng</button>
+          </div>
+        </>
+      )}
       {/* Cạnh hôn nhân nối ngang giữa hai vợ chồng đứng cạnh nhau */}
       <Handle id="spouse-out" type="source" position={Position.Right} isConnectable={false} className="opacity-0" />
       <Handle id="spouse-in" type="target" position={Position.Left} isConnectable={false} className="opacity-0" />

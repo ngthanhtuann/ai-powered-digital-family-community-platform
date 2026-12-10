@@ -17,13 +17,15 @@ public final class CommunityDto {
     /** BR-COM-13: người xem bài đăng. */
     public enum PostAudience { FAMILY, BRANCH, DESCENDANTS }
     public enum ReactionType { LIKE, LOVE, HAHA, SAD }
-    public record CreatePost(@NotBlank @Size(max=5000) String content, @NotNull PostType type, UUID branchId,
+    public record CreatePost(@NotBlank(message = "Nội dung bài đăng không được để trống")
+                             @Size(max=5000, message = "Nội dung bài đăng tối đa 5000 ký tự") String content,
+                             @NotNull(message = "Thiếu loại bài đăng") PostType type, UUID branchId,
                              PostAudience audience) {
         public CreatePost(String content, PostType type, UUID branchId) { this(content, type, branchId, null); }
     }
     /** Distinguish omitted branchId from explicit null (whole-family scope). */
     public static final class UpdatePost {
-        @Size(max=5000)
+        @Size(max=5000, message = "Nội dung bài đăng tối đa 5000 ký tự")
         private String content;
         private UUID branchId;
         private PostType type;
@@ -51,14 +53,16 @@ public final class CommunityDto {
         @JsonSetter("audience") public void setAudience(PostAudience value) { audience = value; }
     }
     /** parentId: trả lời một bình luận (BR-COM-14); bỏ trống là bình luận gốc. */
-    public record CommentInput(@NotBlank @Size(max=1000) String content, UUID parentId) {
+    public record CommentInput(@NotBlank(message = "Bình luận không được để trống")
+                               @Size(max=1000, message = "Bình luận tối đa 1000 ký tự") String content, UUID parentId) {
         public CommentInput(String content) { this(content, null); }
     }
-    public record ReactionInput(@NotNull ReactionType type) {}
+    public record ReactionInput(@NotNull(message = "Thiếu loại cảm xúc") ReactionType type) {}
     /** Schema ContentReportRequest (BR-COM-12). */
     public record ReportInput(
-        @NotNull com.familyconnect.modules.auth.api.ContentModerationPort.ContentType targetType,
-        @NotNull UUID targetId, @NotBlank @Size(max=255) String reason) {}
+        @NotNull(message = "Thiếu loại nội dung bị báo cáo") com.familyconnect.modules.auth.api.ContentModerationPort.ContentType targetType,
+        @NotNull(message = "Thiếu nội dung bị báo cáo") UUID targetId,
+        @NotBlank(message = "Lý do báo cáo không được để trống") @Size(max=255, message = "Lý do báo cáo tối đa 255 ký tự") String reason) {}
     /** Schema ContentReport của community-events.yaml (không có trường riêng của hàng đợi quản trị). */
     public record ReportView(UUID id, OffsetDateTime createdAt, OffsetDateTime updatedAt,
                              com.familyconnect.modules.auth.api.ContentModerationPort.ContentType targetType,
@@ -69,6 +73,22 @@ public final class CommunityDto {
                 v.reporterId(), v.reason(), v.contentSnippet(), v.status());
         }
     }
+    /** Schema ModerationReport: hàng đợi của trưởng họ, trưởng chi (UC-AUTH-09 luồng 2c), không có familyName. */
+    public record ModerationReport(UUID id,
+                                   com.familyconnect.modules.auth.api.ContentModerationPort.ContentType targetType,
+                                   UUID targetId, UUID familyId, UUID reporterId, String reason, String contentSnippet,
+                                   String contentOwnerName, int reportCount,
+                                   com.familyconnect.modules.auth.api.ContentModerationPort.ReportStatus status,
+                                   OffsetDateTime createdAt, OffsetDateTime updatedAt) {
+        public static ModerationReport of(com.familyconnect.modules.auth.api.ContentModerationPort.ContentReportView v,
+                                          String ownerName) {
+            return new ModerationReport(v.id(), v.targetType(), v.targetId(), v.familyId(), v.reporterId(), v.reason(),
+                v.contentSnippet(), ownerName, v.reportCount(), v.status(), v.createdAt(), v.updatedAt());
+        }
+    }
+    public enum ReviewAction { HIDE_CONTENT, DISMISS, RESTORE_CONTENT }
+    /** Schema ContentReportReviewRequest của community-events.yaml. */
+    public record ReviewInput(@NotNull(message = "Thiếu cách xử lý báo cáo") ReviewAction action) {}
 
     public record PostView(UUID id, OffsetDateTime createdAt, OffsetDateTime updatedAt,
                            UUID familyId, UUID branchId, PostAudience audience, String content, PostType type,

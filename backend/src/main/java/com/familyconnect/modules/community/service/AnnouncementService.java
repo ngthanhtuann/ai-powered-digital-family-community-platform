@@ -18,8 +18,10 @@ import java.util.UUID;
 
 @Service
 public class AnnouncementService {
-    public record Create(@NotBlank @Size(max=255) String title,
-                         @NotBlank @Size(max=5000) String content,
+    public record Create(@NotBlank(message = "Tiêu đề thông báo không được để trống")
+                         @Size(max=255, message = "Tiêu đề thông báo tối đa 255 ký tự") String title,
+                         @NotBlank(message = "Nội dung thông báo không được để trống")
+                         @Size(max=5000, message = "Nội dung thông báo tối đa 5000 ký tự") String content,
                          UUID branchId, Boolean isPinned) {}
 
     /** PATCH phải phân biệt thiếu branchId với branchId:null (cả gia đình). */

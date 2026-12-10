@@ -12,7 +12,8 @@ public final class BackupDtos {
     public record BackupFile(String id, String fileName, long fileSizeBytes, OffsetDateTime createdAt) {
     }
 
-    public record RestoreCreateRequest(@NotBlank String backupId, @NotBlank String confirmText) {
+    public record RestoreCreateRequest(@NotBlank(message = "Thiếu bản sao lưu") String backupId,
+                                       @NotBlank(message = "Thiếu chuỗi xác nhận") String confirmText) {
     }
 
     public record RestoreResult(String backupId, OffsetDateTime restoredAt) {

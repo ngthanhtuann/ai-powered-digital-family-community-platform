@@ -13,43 +13,26 @@ import { AccessState, useHeritageAccess } from '@/components/heritage/HeritageAc
 import { BranchSelect } from '@/components/admin/BranchSelect';
 import { useAdminFamily } from '@/components/admin/AdminFamilyPicker';
 import { ResetCodeModal } from '@/components/admin/ResetCodeModal';
+import { ActionMenu, type ActionMenuItem } from '@/components/ui/ActionMenu';
+import { ModerationQueue, Pager } from '@/components/admin/ModerationQueue';
 import {
   adminApi,
-  PAGE_SIZE,
   type AuditLog,
   type BackupFile,
   type AdminUser,
-  type ContentType,
   type GlobalRole,
   type MemberRole,
   memberRoleLabel,
-  type ReportStatus,
-  type ReviewAction,
   type SystemConfig,
   type UserStatus,
 } from '@/services/admin';
 import { formatDateTime } from '@/lib/datetime';
+import { useConfirm } from '@/components/ui/ConfirmDialog';
 
 const selectClass = 'h-[42px] w-full rounded-control border border-border-strong bg-surface-muted px-3 text-body '
   + 'text-text-primary outline-none focus-visible:outline-2 focus-visible:outline-info';
 const errorText = (error: unknown) => (error instanceof Error ? error.message : 'Có lỗi xảy ra, vui lòng thử lại.');
 const dateText = (value?: string | null) => formatDateTime(value, 'Chưa có');
-const TYPE_LABEL: Record<ContentType, string> = {
-  POST: 'Bài đăng', COMMENT: 'Bình luận', EVENT: 'Sự kiện', ANNOUNCEMENT: 'Thông báo',
-};
-const STATUS_LABEL: Record<ReportStatus, string> = { PENDING: 'Chờ xử lý', HIDDEN: 'Đã ẩn', DISMISSED: 'Đã bỏ qua' };
-
-function Pager({ page, total, onChange }: { page: number; total: number; onChange: (page: number) => void }) {
-  if (total <= PAGE_SIZE) return null;
-  return (
-    <nav className="flex items-center justify-between gap-2" aria-label="Phân trang">
-      <Button fullWidth={false} variant="secondary" disabled={page === 0} onClick={() => onChange(page - 1)}>Trang trước</Button>
-      <span className="text-caption text-text-secondary">Trang {page + 1}/{Math.ceil(total / PAGE_SIZE)}</span>
-      <Button fullWidth={false} variant="secondary" disabled={(page + 1) * PAGE_SIZE >= total}
-        onClick={() => onChange(page + 1)}>Trang sau</Button>
-    </nav>
-  );
-}
 
 const lockSchema = z.object({
   lockReason: z.string().trim().min(1, 'Cần nhập lý do khóa').max(255, 'Tối đa 255 ký tự'),
@@ -133,13 +116,33 @@ function UsersSection({ myId }: { myId?: string }) {
   });
   const actionError = unlock.error ?? roles.error;
 
+  // Lệnh ít dùng gom vào menu ⋯ (học từ data-table-row-actions.tsx của shadcn-admin); "Khóa" vẫn mở hộp xác nhận.
+  const moreActions = (u: AdminUser): ActionMenuItem[] => [
+    { label: 'Cấp mã đặt lại mật khẩu', onSelect: () => setResetting(u) },
+    // BR-AUTH-08: người đang thuộc hoặc đang xin vào dòng họ không được làm quản trị hệ thống.
+    ...(u.roles.includes('SYSTEM_ADMIN') || u.membership.status === 'NONE' || u.membership.status === 'REJECTED'
+      ? [{
+          label: u.roles.includes('SYSTEM_ADMIN') ? 'Thu quyền quản trị' : 'Cấp quyền quản trị',
+          onSelect: async () => {
+            const admin = !u.roles.includes('SYSTEM_ADMIN');
+            if (await confirm(admin
+              ? { title: 'Cấp quyền quản trị hệ thống?', message: `${u.fullName} sẽ có toàn quyền quản trị hệ thống.`, confirmText: 'Cấp quyền' }
+              : { title: 'Thu quyền quản trị hệ thống?', message: `${u.fullName} sẽ không còn quyền quản trị hệ thống.`, confirmText: 'Thu quyền', danger: true })) roles.mutate({ id: u.id, admin });
+          },
+        }]
+      : []),
+    u.status === 'LOCKED'
+      ? { label: 'Mở khóa tài khoản', separated: true, onSelect: () => unlock.mutate(u.id) }
+      : { label: 'Khóa tài khoản', separated: true, onSelect: () => setLocking(u) },
+  ];
+
   const columns: TableColumn<AdminUser>[] = [
     {
       key: 'name', header: 'Người dùng',
       render: (u) => (
         <div className="min-w-0">
           <p className="font-semibold">{u.fullName}</p>
-          <p className="break-all text-caption text-text-secondary">{u.email}</p>
+          <p className="break-words text-caption text-text-secondary">{u.email}</p>
         </div>
       ),
     },
@@ -161,35 +164,20 @@ function UsersSection({ myId }: { myId?: string }) {
     {
       key: 'actions', header: 'Thao tác',
       render: (u) => u.id === myId ? <span className="text-caption text-text-secondary">Tài khoản của bạn</span> : (
-        <div className="flex flex-wrap gap-2">
-          {u.status === 'LOCKED'
-            ? <Button fullWidth={false} variant="secondary" loading={unlock.isPending && unlock.variables === u.id}
-                onClick={() => unlock.mutate(u.id)}>Mở khóa</Button>
-            : <Button fullWidth={false} variant="danger" onClick={() => setLocking(u)}>Khóa</Button>}
-          <Button fullWidth={false} variant="secondary" onClick={() => setResetting(u)}>Cấp mã đặt lại mật khẩu</Button>
+        <div className="flex items-center gap-2">
           {!u.roles.includes('SYSTEM_ADMIN') && (
             <Button fullWidth={false} variant="secondary" onClick={() => setAssigning(u)}>Gán dòng họ</Button>
           )}
-          {/* BR-AUTH-08: người đang thuộc hoặc đang xin vào dòng họ không được làm quản trị hệ thống. */}
-          {(u.roles.includes('SYSTEM_ADMIN') || u.membership.status === 'NONE' || u.membership.status === 'REJECTED') && (
-            <Button fullWidth={false} variant="secondary"
-              loading={roles.isPending && roles.variables?.id === u.id}
-              onClick={() => {
-                const admin = !u.roles.includes('SYSTEM_ADMIN');
-                if (window.confirm(admin ? `Cấp quyền quản trị hệ thống cho ${u.fullName}?`
-                  : `Thu quyền quản trị hệ thống của ${u.fullName}?`)) roles.mutate({ id: u.id, admin });
-              }}>
-              {u.roles.includes('SYSTEM_ADMIN') ? 'Thu quyền quản trị' : 'Cấp quyền quản trị'}
-            </Button>
-          )}
+          <ActionMenu label={`Thao tác khác với ${u.fullName}`} items={moreActions(u)} />
         </div>
       ),
     },
   ];
 
+  const [confirm, confirmDialog] = useConfirm();
   return (
     <section aria-labelledby="nguoi-dung" className="space-y-4 rounded-card border border-border bg-surface p-5">
-      <h2 id="nguoi-dung" className="text-section-title">Quản lý người dùng</h2>
+      <h2 id="nguoi-dung" className="sr-only">Quản lý người dùng</h2>
       <form className="grid gap-3 md:grid-cols-[1fr_180px_200px_auto] md:items-end" role="search"
         onSubmit={(e) => { e.preventDefault(); setPage(0); setFilters((f) => ({ ...f, q: search.trim() || undefined })); }}>
         <TextField label="Tìm theo họ tên hoặc email" maxLength={100} value={search} onChange={(e) => setSearch(e.target.value)} />
@@ -220,95 +208,8 @@ function UsersSection({ myId }: { myId?: string }) {
       )}
       {locking && <LockModal user={locking} onClose={() => setLocking(null)} />}
       {resetting && <ResetCodeModal userId={resetting.id} fullName={resetting.fullName} onClose={() => setResetting(null)} />}
+      {confirmDialog}
       {assigning && <MembershipModal user={assigning} onClose={() => setAssigning(null)} />}
-    </section>
-  );
-}
-
-/** UC-AUTH-09: hàng đợi báo cáo, ẩn nội dung hoặc bỏ qua. */
-function ModerationSection() {
-  const cache = useQueryClient();
-  const [status, setStatus] = useState<ReportStatus>('PENDING');
-  const [targetType, setTargetType] = useState<ContentType | undefined>();
-  const [page, setPage] = useState(0);
-  const list = useQuery({
-    queryKey: ['admin-reports', status, targetType, page],
-    queryFn: () => adminApi.reports({ status, targetType, page }),
-  });
-  const review = useMutation({
-    mutationFn: ({ id, action }: { id: string; action: ReviewAction }) => adminApi.review(id, action),
-    onSuccess: () => cache.invalidateQueries({ queryKey: ['admin-reports'] }),
-  });
-
-  return (
-    <section id="kiem-duyet" aria-labelledby="kiem-duyet-title"
-      className="scroll-mt-4 space-y-4 rounded-card border border-border bg-surface p-5">
-      <h2 id="kiem-duyet-title" className="text-section-title">Kiểm duyệt nội dung</h2>
-      <div className="grid gap-3 md:grid-cols-2">
-        <label className="grid gap-1.5 text-label">Trạng thái báo cáo
-          <select className={selectClass} value={status}
-            onChange={(e) => { setPage(0); setStatus(e.target.value as ReportStatus); }}>
-            {(Object.keys(STATUS_LABEL) as ReportStatus[]).map((s) => <option key={s} value={s}>{STATUS_LABEL[s]}</option>)}
-          </select>
-        </label>
-        <label className="grid gap-1.5 text-label">Loại nội dung
-          <select className={selectClass} value={targetType ?? ''}
-            onChange={(e) => { setPage(0); setTargetType((e.target.value || undefined) as ContentType | undefined); }}>
-            <option value="">Tất cả</option>
-            {(Object.keys(TYPE_LABEL) as ContentType[]).map((t) => <option key={t} value={t}>{TYPE_LABEL[t]}</option>)}
-          </select>
-        </label>
-      </div>
-      {list.isPending && <p className="text-body text-text-secondary">Đang tải báo cáo...</p>}
-      {list.isError && <p role="alert" className="text-body text-error">{errorText(list.error)}</p>}
-      {review.isError && <p role="alert" className="text-body text-error">{errorText(review.error)}</p>}
-      {list.isSuccess && list.data.items.length === 0 && (
-        <p className="rounded-card bg-surface-muted p-5 text-body text-text-secondary">
-          {status === 'PENDING' ? 'Không có báo cáo nào chờ xử lý.' : 'Chưa có báo cáo ở trạng thái này.'}
-        </p>
-      )}
-      <ul className="space-y-3">
-        {list.data?.items.map((r) => (
-          <li key={r.id} className="space-y-3 rounded-card border border-border p-4">
-            <div className="flex flex-wrap items-center gap-2 text-caption text-text-secondary">
-              <span className="rounded-full bg-surface-muted px-3 py-1 font-medium text-text-primary">{TYPE_LABEL[r.targetType]}</span>
-              <span>{STATUS_LABEL[r.status]}</span>
-              <span className={r.reportCount > 1 ? 'font-semibold text-error' : ''}>· {r.reportCount} lượt báo cáo</span>
-              <span>· Báo cáo đầu lúc {dateText(r.createdAt)}</span>
-            </div>
-            <p className="text-caption text-text-secondary">
-              Người đăng: <span className="text-text-primary">{r.contentOwnerName ?? 'Tài khoản đã xóa'}</span>
-              {' · '}Dòng họ: <span className="text-text-primary">{r.familyName ?? 'Không xác định'}</span>
-            </p>
-            <blockquote className="whitespace-pre-wrap break-words border-l-4 border-secondary pl-3 text-body">
-              {r.contentSnippet || '(Không có nội dung văn bản)'}
-            </blockquote>
-            <p className="text-body"><span className="font-semibold">Lý do{r.reportCount > 1 ? ' (báo cáo đầu tiên)' : ''}:</span> {r.reason}</p>
-            {r.status === 'HIDDEN' && (
-              <Button fullWidth={false} variant="secondary"
-                loading={review.isPending && review.variables?.id === r.id}
-                onClick={() => { if (window.confirm('Khôi phục nội dung này lên bảng tin?')) review.mutate({ id: r.id, action: 'RESTORE_CONTENT' }); }}>
-                Khôi phục
-              </Button>
-            )}
-            {r.status === 'PENDING' && (
-              <div className="flex flex-wrap gap-2">
-                <Button fullWidth={false} variant="danger"
-                  loading={review.isPending && review.variables?.id === r.id && review.variables.action === 'HIDE_CONTENT'}
-                  onClick={() => { if (window.confirm('Ẩn nội dung này khỏi bảng tin?')) review.mutate({ id: r.id, action: 'HIDE_CONTENT' }); }}>
-                  Ẩn nội dung
-                </Button>
-                <Button fullWidth={false} variant="secondary"
-                  loading={review.isPending && review.variables?.id === r.id && review.variables.action === 'DISMISS'}
-                  onClick={() => review.mutate({ id: r.id, action: 'DISMISS' })}>
-                  Bỏ qua
-                </Button>
-              </div>
-            )}
-          </li>
-        ))}
-      </ul>
-      {list.isSuccess && <Pager page={page} total={list.data.meta.total} onChange={setPage} />}
     </section>
   );
 }
@@ -343,42 +244,66 @@ function BackupSection() {
   });
   const busy = create.isPending || restore.isPending;
 
+  const [confirm, confirmDialog] = useConfirm();
+  // Máy chủ sắp tên tệp giảm dần (tên chứa thời điểm), nên dòng đầu trang 0 là bản mới nhất.
+  const latest = page === 0 ? backups.data?.items[0] : undefined;
+  const sizeText = (bytes: number) => `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+  const columns: TableColumn<BackupFile>[] = [
+    { key: 'file', header: 'Tệp', render: (f) => <span className="break-all font-semibold">{f.fileName}</span> },
+    { key: 'size', header: 'Dung lượng', render: (f) => sizeText(f.fileSizeBytes), className: 'whitespace-nowrap' },
+    { key: 'time', header: 'Thời điểm', render: (f) => dateText(f.createdAt), className: 'whitespace-nowrap' },
+    {
+      key: 'actions', header: '', className: 'w-12 text-right',
+      render: (f) => (
+        <ActionMenu label={`Thao tác với ${f.fileName}`} items={[{
+          label: 'Khôi phục từ bản này',
+          onSelect: () => { if (!busy) { setSelected(f); setConfirmText(''); setNotice(''); } },
+        }]} />
+      ),
+    },
+  ];
   return (
-    <section id="sao-luu-khoi-phuc" aria-labelledby="backup-title"
-      className="scroll-mt-4 space-y-4 rounded-card border border-border bg-surface p-5">
-      <h2 id="backup-title" className="text-section-title">Sao lưu &amp; Khôi phục</h2>
-      <p className="text-body text-text-secondary">Bản sao lưu gồm PostgreSQL (cả dữ liệu vector) và ảnh/tệp đã tải lên.</p>
-      <Button fullWidth={false} disabled={busy} loading={create.isPending} onClick={() => {
-        setNotice(''); create.mutate();
-      }}>Tạo bản sao lưu</Button>
-      {create.isError && <p role="alert" className="text-body text-error">{errorText(create.error)}</p>}
-      {notice && <p role="status" className="text-body text-text-primary">{notice}</p>}
-      {backups.isPending && <p className="text-body text-text-secondary">Đang tải danh sách...</p>}
-      {backups.isError && <p role="alert" className="text-body text-error">{errorText(backups.error)}</p>}
-      {backups.isSuccess && backups.data.items.length === 0 && (
-        <p className="text-body text-text-secondary">Chưa có bản sao lưu.</p>
-      )}
-      <ul className="space-y-3">
-        {backups.data?.items.map((file) => (
-          <li key={file.id} className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-border p-4">
-            <div className="min-w-0 text-body">
-              <p className="break-all font-semibold">{file.fileName}</p>
-              <p className="text-caption text-text-secondary">{dateText(file.createdAt)} · {(file.fileSizeBytes / (1024 * 1024)).toFixed(2)} MB</p>
-            </div>
-            <Button fullWidth={false} variant="danger" disabled={busy}
-              onClick={() => { setSelected(file); setConfirmText(''); setNotice(''); }}>
-              Khôi phục
-            </Button>
-          </li>
-        ))}
-      </ul>
-      {backups.isSuccess && <Pager page={page} total={backups.data.meta.total} onChange={setPage} />}
+    <section id="sao-luu-khoi-phuc" aria-labelledby="backup-title" className="scroll-mt-4 space-y-6">
+      <div className="space-y-4 rounded-card border border-border bg-surface p-5">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 id="backup-title" className="text-section-title">Sao lưu</h2>
+            <p className="mt-1 text-body text-text-secondary">
+              {backups.isSuccess && backups.data.meta.total > 0
+                ? `Gần nhất: ${dateText(latest?.createdAt ?? null)} · ${backups.data.meta.total} bản · gồm cơ sở dữ liệu (cả dữ liệu vector) và ảnh/tệp đã tải lên`
+                : 'Bản sao lưu gồm PostgreSQL (cả dữ liệu vector) và ảnh/tệp đã tải lên.'}
+            </p>
+          </div>
+          <Button fullWidth={false} disabled={busy} loading={create.isPending} onClick={() => {
+            setNotice(''); create.mutate();
+          }}>Tạo bản sao lưu</Button>
+        </div>
+        {create.isError && <p role="alert" className="text-body text-error">{errorText(create.error)}</p>}
+        {notice && <p role="status" className="rounded-control bg-success-soft p-3 text-body text-success">{notice}</p>}
+        {backups.isPending && <p className="text-body text-text-secondary">Đang tải danh sách...</p>}
+        {backups.isError && <p role="alert" className="text-body text-error">{errorText(backups.error)}</p>}
+        {backups.isSuccess && (
+          <Table caption="Danh sách bản sao lưu" columns={columns} rows={backups.data.items}
+            getRowKey={(f) => f.id} emptyMessage="Chưa có bản sao lưu." />
+        )}
+        {backups.isSuccess && <Pager page={page} total={backups.data.meta.total} onChange={setPage} />}
+      </div>
+      {/* Đợt 7: khu nguy hiểm tách riêng, viền đỏ (mẫu Danger zone của shadcn-admin). Luồng RESTORE giữ nguyên. */}
+      <div className="rounded-card border-2 border-error bg-error-soft/40 p-5">
+        <h2 className="text-section-title text-error">Khôi phục dữ liệu</h2>
+        <p className="mt-1 text-body text-text-primary">
+          Ghi đè toàn bộ dữ liệu và tệp hiện tại bằng một bản sao lưu, mọi người phải đăng nhập lại. Không hoàn tác được.
+        </p>
+        <p className="mt-2 text-body text-text-secondary">
+          Chọn &quot;Khôi phục từ bản này&quot; trong menu ⋯ của một dòng ở bảng trên, rồi gõ RESTORE và xác nhận lần hai.
+        </p>
+      </div>
       {selected && (
         <Modal open title={`Khôi phục ${selected.fileName}`} onClose={() => { if (!busy) setSelected(null); }}
           description="CẢNH BÁO: Dữ liệu cơ sở dữ liệu và toàn bộ ảnh/tệp tải lên hiện tại sẽ bị ghi đè bằng bản sao lưu đã chọn.">
-          <form className="grid gap-4" onSubmit={(e) => {
+          <form className="grid gap-4" onSubmit={async (e) => {
             e.preventDefault();
-            if (confirmText === 'RESTORE' && !busy && window.confirm('Xác nhận ghi đè dữ liệu hiện tại?')) {
+            if (confirmText === 'RESTORE' && !busy && await confirm({ title: 'Ghi đè dữ liệu hiện tại?', message: 'Toàn bộ dữ liệu và tệp hiện tại sẽ bị thay bằng bản sao lưu. Không thể hoàn tác.', confirmText: 'Ghi đè', danger: true })) {
               setNotice(''); restore.mutate({ id: selected.id, text: confirmText });
             }
           }}>
@@ -393,6 +318,7 @@ function BackupSection() {
                 disabled={confirmText !== 'RESTORE' || busy}>Ghi đè và khôi phục</Button>
             </div>
           </form>
+          {confirmDialog}
         </Modal>
       )}
     </section>
@@ -417,14 +343,41 @@ const ACTION_LABEL: Record<string, string> = {
   MARRIAGE_CREATED: 'Thêm hôn nhân', MARRIAGE_UPDATED: 'Sửa hôn nhân', MARRIAGE_DELETED: 'Xóa hôn nhân',
   MEMBERS_CSV_EXPORTED: 'Xuất CSV thành viên', OUTSTANDING_MEMBER_CREATED: 'Thêm người tiêu biểu',
   OUTSTANDING_MEMBER_UPDATED: 'Sửa người tiêu biểu', OUTSTANDING_MEMBER_DELETED: 'Xóa người tiêu biểu',
+  PASSWORD_RESET_CODE_ISSUED: 'Cấp mã đặt lại mật khẩu', PASSWORD_RESET: 'Đặt lại mật khẩu bằng mã',
+  STATISTICAL_REPORT_PDF_EXPORTED: 'Xuất báo cáo PDF', DEATH_REPORTED: 'Báo tin mất',
+  DEATH_REPORT_CONFIRMED: 'Xác nhận tin mất', PROFESSION_PROFILE_CREATED: 'Thêm hồ sơ nghề nghiệp',
+  PROFESSION_PROFILE_UPDATED: 'Sửa hồ sơ nghề nghiệp', EDUCATION_PROFILE_CREATED: 'Thêm hồ sơ học vấn',
+  EDUCATION_PROFILE_UPDATED: 'Sửa hồ sơ học vấn',
 };
 const ROLE_LABEL: Record<string, string> = { MEMBER: 'Thành viên', BRANCH_ADMIN: 'Trưởng họ/chi', SYSTEM_ADMIN: 'Quản trị' };
 const shortId = (id?: string | null) => (id ? id.slice(0, 8) : '');
 /** Ngày từ ô date (giờ máy người xem) thành ISO-8601 kèm múi giờ, đầu hoặc cuối ngày. */
 const dayBound = (day: string, end: boolean) =>
   (day ? new Date(`${day}T${end ? '23:59:59.999' : '00:00:00'}`).toISOString() : undefined);
-const detailText = (detail: AuditLog['detail']) => Object.entries(detail ?? {})
-  .map(([k, v]) => `${k}: ${typeof v === 'object' ? JSON.stringify(v) : String(v)}`).join('; ');
+const detailValue = (v: unknown) => (typeof v === 'object' ? JSON.stringify(v) : String(v));
+
+/** Mỗi trường một dòng, hiện 2 dòng đầu; "+ N trường" mở phần còn lại. */
+function AuditDetail({ detail }: { detail: AuditLog['detail'] }) {
+  const entries = Object.entries(detail ?? {});
+  if (!entries.length) return <span>—</span>;
+  const row = ([k, v]: [string, unknown]) => (
+    <div key={k} className="flex gap-2 text-caption">
+      <span className="shrink-0 text-text-secondary">{k}</span>
+      <span className="min-w-0 break-words">{detailValue(v)}</span>
+    </div>
+  );
+  return (
+    <div>
+      {entries.slice(0, 2).map(row)}
+      {entries.length > 2 && (
+        <details>
+          <summary className="min-h-9 cursor-pointer text-caption text-info">+ {entries.length - 2} trường</summary>
+          {entries.slice(2).map(row)}
+        </details>
+      )}
+    </div>
+  );
+}
 
 /** UC-AUTH-10: nhật ký kiểm toán, chỉ đọc, mới nhất trước, lọc theo ngày, hành động, người thực hiện. */
 function AuditSection() {
@@ -455,7 +408,7 @@ function AuditSection() {
       render: (r) => (
         <div>
           <p className="font-semibold">{ACTION_LABEL[r.action] ?? r.action}</p>
-          <p className="text-caption text-text-secondary">{r.action}</p>
+          {ACTION_LABEL[r.action] && <p className="text-caption text-text-secondary">{r.action}</p>}
         </div>
       ),
     },
@@ -478,13 +431,13 @@ function AuditSection() {
         : '—',
     },
     { key: 'ip', header: 'IP', render: (r) => r.ipAddress ?? '—' },
-    { key: 'detail', header: 'Chi tiết', render: (r) => <span className="break-all text-caption">{detailText(r.detail) || '—'}</span> },
+    { key: 'detail', header: 'Chi tiết', render: (r) => <AuditDetail detail={r.detail} /> },
   ];
 
   return (
     <section id="nhat-ky" aria-labelledby="nhat-ky-title"
       className="scroll-mt-4 space-y-4 rounded-card border border-border bg-surface p-5">
-      <h2 id="nhat-ky-title" className="text-section-title">Nhật ký kiểm toán</h2>
+      <h2 id="nhat-ky-title" className="sr-only">Nhật ký kiểm toán</h2>
       <p className="text-body text-text-secondary">
         Các thao tác nhạy cảm: ai làm, làm gì, lúc nào, từ IP nào. Chỉ xem, không sửa hay xóa được.
       </p>
@@ -539,12 +492,34 @@ const CONFIG_CHOICES: Record<string, { value: string; label: string }[]> = {
     { value: 'AUTO', label: 'Tự động duyệt ngay' },
   ],
 };
-const BOOLEAN_CHOICES = [{ value: 'true', label: 'Bật' }, { value: 'false', label: 'Tắt' }];
 
 const configSchema = z.object({ value: z.string().trim().min(1, 'Không được để trống').max(500, 'Tối đa 500 ký tự') });
 type ConfigValues = z.infer<typeof configSchema>;
 
-/** Một tham số: đổi giá trị hoặc khôi phục mặc định; khoảng hợp lệ do backend kiểm tra (400 VALID_001). */
+/** Công tắc Bật/Tắt viết bằng Tailwind (button role=switch), không thêm thư viện. */
+function Switch({ id, checked, disabled, onChange, label }: {
+  id: string; checked: boolean; disabled?: boolean; onChange: (next: boolean) => void; label: string;
+}) {
+  return (
+    <button id={id} type="button" role="switch" aria-checked={checked} aria-label={label} disabled={disabled}
+      onClick={() => onChange(!checked)}
+      className={[
+        'relative inline-flex h-7 w-12 shrink-0 items-center rounded-full border-2 border-transparent transition-colors',
+        'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-info disabled:cursor-not-allowed disabled:opacity-60',
+        checked ? 'bg-success' : 'bg-border-strong',
+      ].join(' ')}>
+      <span aria-hidden className={['inline-block size-6 rounded-full bg-surface shadow-card transition-transform',
+        checked ? 'translate-x-5' : 'translate-x-0'].join(' ')} />
+    </button>
+  );
+}
+
+/**
+ * Một tham số (Đợt 7, học từ shadcn-admin notifications-form): chữ bên trái, điều khiển bên phải.
+ * BOOLEAN: công tắc lưu ngay khi bấm (anh/chị đã chọn ngày 10/12/2026), vẫn ghi nhật ký kiểm toán ở backend.
+ * Khác: nút Lưu chỉ hiện khi đã sửa; "Khôi phục mặc định" chỉ hiện khi giá trị khác mặc định.
+ * Khoảng hợp lệ do backend kiểm tra (400 VALID_001).
+ */
 function ConfigRow({ config }: { config: SystemConfig }) {
   const cache = useQueryClient();
   const [saved, setSaved] = useState('');
@@ -560,34 +535,63 @@ function ConfigRow({ config }: { config: SystemConfig }) {
     },
   });
   const draft = watch('value');
-  const choices = config.valueType === 'BOOLEAN' ? BOOLEAN_CHOICES : CONFIG_CHOICES[config.key];
+  const isBoolean = config.valueType === 'BOOLEAN';
+  const choices = CONFIG_CHOICES[config.key];
   const fieldId = `config-${config.key}`;
+  const changed = config.value !== config.defaultValue;
+  const dirty = draft.trim() !== config.value;
+  const defaultLabel = isBoolean
+    ? (config.defaultValue === 'true' ? 'Bật' : 'Tắt')
+    : (choices?.find((c) => c.value === config.defaultValue)?.label ?? config.defaultValue);
+  const commit = (value: string) => { setSaved(''); save.mutate(value); };
+
   return (
-    <li className="rounded-card border border-border p-4">
-      <form className="grid gap-3 lg:grid-cols-[1fr_minmax(0,260px)_auto] lg:items-end" noValidate
-        onSubmit={handleSubmit((v) => { setSaved(''); save.mutate(v.value); })}>
-        <div className="min-w-0 text-body">
-          {/* Ô nhập chữ đã có nhãn riêng của TextField: mô tả chỉ là nhãn khi đi với ô chọn, tránh hai nhãn một ô. */}
-          {choices
-            ? <label htmlFor={fieldId} className="font-semibold">{config.description}</label>
-            : <p className="font-semibold">{config.description}</p>}
-          <p className="break-words text-caption text-text-secondary">
-            {config.key} · Mặc định: {config.defaultValue} · Cập nhật: {dateText(config.updatedAt)}
+    <li className="py-4 first:pt-0 last:pb-0">
+      <form className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between md:gap-6" noValidate
+        onSubmit={handleSubmit((v) => commit(v.value))}>
+        <div className="min-w-0 flex-1 text-body">
+          <div className="flex flex-wrap items-center gap-2">
+            {/* Ô nhập chữ đã có nhãn riêng của TextField: mô tả chỉ là nhãn khi đi với ô chọn/công tắc, tránh hai nhãn một ô. */}
+            {isBoolean || choices
+              ? <label htmlFor={fieldId} className="font-semibold">{config.description}</label>
+              : <p className="font-semibold">{config.description}</p>}
+            {changed && (
+              <span className="rounded-full bg-warning-soft px-2 py-0.5 text-caption font-semibold text-warning">Đã đổi</span>
+            )}
+          </div>
+          <p className="mt-0.5 break-words text-caption text-text-secondary">
+            {config.key} · Mặc định: {defaultLabel} · Cập nhật: {dateText(config.updatedAt)}
+            {changed && (
+              <>
+                {' · '}
+                <button type="button" className="text-info underline disabled:opacity-60" disabled={save.isPending}
+                  onClick={() => commit(config.defaultValue)}>Khôi phục mặc định</button>
+              </>
+            )}
           </p>
         </div>
-        {choices ? (
-          <select id={fieldId} className={selectClass} disabled={save.isPending} {...register('value')}>
-            {choices.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
-          </select>
-        ) : (
-          <TextField id={fieldId} label="Giá trị" inputMode={config.valueType === 'INTEGER' ? 'numeric' : undefined}
-            maxLength={500} disabled={save.isPending} error={errors.value?.message} {...register('value')} />
-        )}
-        <div className="flex flex-wrap gap-2">
-          <Button type="submit" fullWidth={false} loading={save.isPending}
-            disabled={draft.trim() === config.value}>Lưu</Button>
-          <Button fullWidth={false} variant="secondary" disabled={save.isPending || config.value === config.defaultValue}
-            onClick={() => { setSaved(''); save.mutate(config.defaultValue); }}>Khôi phục mặc định</Button>
+        <div className="flex shrink-0 items-start gap-2 md:justify-end">
+          {isBoolean ? (
+            <Switch id={fieldId} label={config.description} checked={config.value === 'true'}
+              disabled={save.isPending} onChange={(next) => commit(String(next))} />
+          ) : (
+            <>
+              <div className="w-full md:w-[260px]">
+                {choices ? (
+                  <select id={fieldId} className={selectClass} disabled={save.isPending} {...register('value')}>
+                    {choices.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
+                  </select>
+                ) : (
+                  <TextField id={fieldId} label="Giá trị" inputMode={config.valueType === 'INTEGER' ? 'numeric' : undefined}
+                    maxLength={500} disabled={save.isPending} error={errors.value?.message} {...register('value')} />
+                )}
+              </div>
+              {dirty && (
+                <Button type="submit" fullWidth={false} loading={save.isPending}
+                  className={choices ? '' : 'mt-[26px]'}>Lưu</Button>
+              )}
+            </>
+          )}
         </div>
       </form>
       {save.isError && <p role="alert" className="mt-2 text-body text-error">{errorText(save.error)}</p>}
@@ -596,17 +600,16 @@ function ConfigRow({ config }: { config: SystemConfig }) {
   );
 }
 
-/** UC-AUTH-12 (SCRUM-94): tham số hệ thống nhóm theo mục. Khóa bí mật chỉ ở biến môi trường, không hiện ở đây. */
+/** UC-AUTH-12 (SCRUM-94): tham số hệ thống nhóm theo mục, mỗi nhóm một thẻ. Khóa bí mật chỉ ở biến môi trường, không hiện ở đây. */
 function ConfigSection() {
   const configs = useQuery({ queryKey: ['admin-configs'], queryFn: () => adminApi.configs() });
   const groups = new Map<string, SystemConfig[]>();
   configs.data?.items.forEach((c) => groups.set(c.group, [...(groups.get(c.group) ?? []), c]));
   return (
-    <section id="cau-hinh" aria-labelledby="cau-hinh-title"
-      className="scroll-mt-4 space-y-4 rounded-card border border-border bg-surface p-5">
-      <h2 id="cau-hinh-title" className="text-section-title">Cấu hình hệ thống</h2>
+    <section id="cau-hinh" aria-labelledby="cau-hinh-title" className="scroll-mt-4 space-y-4">
+      <h2 id="cau-hinh-title" className="sr-only">Cấu hình hệ thống</h2>
       <p className="text-body text-text-secondary">
-        Thay đổi áp dụng trong vòng 1 phút, không cần khởi động lại. Mọi thay đổi được ghi vào nhật ký kiểm toán.
+        Thay đổi áp dụng trong vòng 1 phút, không cần khởi động lại. Công tắc Bật/Tắt lưu ngay khi bấm. Mọi thay đổi được ghi vào nhật ký kiểm toán.
       </p>
       {configs.isPending && <p className="text-body text-text-secondary">Đang tải cấu hình...</p>}
       {configs.isError && <p role="alert" className="text-body text-error">{errorText(configs.error)}</p>}
@@ -614,9 +617,9 @@ function ConfigSection() {
         <p className="text-body text-text-secondary">Chưa có tham số cấu hình.</p>
       )}
       {[...groups.entries()].map(([group, items]) => (
-        <div key={group} className="space-y-3">
-          <h3 className="text-label text-text-secondary">{group}</h3>
-          <ul className="space-y-3">
+        <div key={group} className="rounded-card border border-border bg-surface p-5 shadow-card">
+          <h3 className="border-b border-border pb-3 text-section-title">{group}</h3>
+          <ul className="mt-4 divide-y divide-border">
             {items.map((c) => <ConfigRow key={c.key} config={c} />)}
           </ul>
         </div>
@@ -655,7 +658,9 @@ export default function AdminConsole({ section }: { section: AdminSectionKey }) 
       {access.isSystemAdmin && (
         <>
           {section === 'nguoi-dung' && <UsersSection myId={access.profile.data?.id} />}
-          {section === 'kiem-duyet' && <ModerationSection />}
+          {section === 'kiem-duyet' && (
+            <ModerationQueue queryKey="admin-reports" list={adminApi.reports} review={adminApi.review} showFamily />
+          )}
           {section === 'sao-luu' && <BackupSection />}
           {section === 'cau-hinh' && <ConfigSection />}
           {section === 'nhat-ky' && <AuditSection />}

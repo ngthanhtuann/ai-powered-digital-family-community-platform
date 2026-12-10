@@ -1,9 +1,11 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { useInfiniteQuery } from '@tanstack/react-query';
-import { api } from '@/lib/api';
+import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { Trash2 } from 'lucide-react';
+import { api, ApiError } from '@/lib/api';
 import { communityApi, type Media } from '@/services/community/posts';
+import { useConfirm } from '@/components/ui/ConfirmDialog';
 
 export function ProtectedImage({ media }: { media: Media }) {
   const [src, setSrc] = useState<string>();
@@ -37,9 +39,42 @@ export function ProtectedImage({ media }: { media: Media }) {
   return <img src={src} alt={media.caption || media.fileName} className="w-full rounded-lg object-cover" />;
 }
 
+/** Ảnh kèm nút xóa khi người xem có quyền (BR-COM-10); không có quyền thì chỉ là ảnh. */
+export function MediaTile({ media, canDelete, onDeleted }: { media: Media; canDelete: boolean; onDeleted: () => Promise<unknown> }) {
+  const [confirm, confirmDialog] = useConfirm();
+  const remove = useMutation({ mutationFn: () => communityApi.deleteMedia(media.id), onSuccess: onDeleted });
+  if (!canDelete) return <ProtectedImage media={media} />;
+  return (
+    <div className="relative">
+      <ProtectedImage media={media} />
+      <button type="button" aria-label={`Xóa ảnh ${media.caption || media.fileName}`} disabled={remove.isPending}
+        className="absolute right-1 top-1 flex h-11 w-11 items-center justify-center rounded-full bg-surface text-error shadow-card hover:bg-error-soft focus-visible:outline-2 focus-visible:outline-info disabled:opacity-60"
+        onClick={async () => {
+          if (await confirm({ title: 'Xóa ảnh?', message: 'Ảnh này sẽ bị xóa và không còn hiện cho mọi người.', confirmText: 'Xóa ảnh', danger: true })) remove.mutate();
+        }}>
+        <Trash2 aria-hidden="true" size={18} strokeWidth={1.5} />
+      </button>
+      {remove.isError && (
+        <p role="alert" className="mt-1 text-sm text-error">
+          {remove.error instanceof ApiError && remove.error.code === 'CONFLICT_001'
+            ? 'Ảnh đang được dùng ở nơi khác nên chưa xóa được.' : remove.error.message}
+        </p>
+      )}
+      {confirmDialog}
+    </div>
+  );
+}
+
 /** Ảnh xem trước đi kèm bài trong danh sách; chỉ gọi /posts/{id}/media khi người dùng muốn xem thêm. */
-export function ProtectedPostImages({ postId, preview, total }: { postId: string; preview: Media[]; total: number }) {
+export function ProtectedPostImages({ postId, preview, total, canDelete = false }: {
+  postId: string; preview: Media[]; total: number;
+  /** post.canDelete: người đăng hoặc người kiểm duyệt trong phạm vi (BR-COM-05) cũng là người được xóa ảnh của bài. */
+  canDelete?: boolean;
+}) {
   const [expanded, setExpanded] = useState(false);
+  const cache = useQueryClient();
+  const refresh = () => Promise.all(['post-media', 'community-posts', 'person-posts']
+    .map((key) => cache.invalidateQueries({ queryKey: [key] })));
   const query = useInfiniteQuery({
     queryKey: ['post-media', postId],
     initialPageParam: 0,
@@ -63,7 +98,7 @@ export function ProtectedPostImages({ postId, preview, total }: { postId: string
         </div>
       )}
       <div className="grid grid-cols-2 gap-2 md:grid-cols-3">
-        {images.map((media) => <ProtectedImage key={media.id} media={media} />)}
+        {images.map((media) => <MediaTile key={media.id} media={media} canDelete={canDelete} onDeleted={refresh} />)}
       </div>
       {hasMore && <button type="button" className="min-h-11 text-sm underline"
         disabled={query.isFetching} onClick={() => expanded ? query.fetchNextPage() : setExpanded(true)}>

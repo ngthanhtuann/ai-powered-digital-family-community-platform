@@ -1,5 +1,6 @@
 package com.familyconnect.modules.ai.repository;
 
+import com.familyconnect.common.util.LikePatterns;
 import com.familyconnect.modules.ai.dto.EmbeddingChunkData;
 import com.familyconnect.modules.ai.dto.SemanticSearchResult;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -94,6 +95,42 @@ public class EmbeddingChunkRepository {
                 LIMIT ?
                 """, (rs, rowNum) -> new ChatChunk(rs.getString("source_type"),
                 rs.getObject("source_id", UUID.class), rs.getString("content"), rs.getDouble("score")), args.toArray());
+    }
+
+    /**
+     * Chunk lấy không qua vector (tìm theo tên người, liệt kê theo loại nguồn), cùng phạm vi quyền như
+     * {@link #searchChat}. {@code sourceIds} null thì lấy mọi nguồn của loại đó, mới nhất trước;
+     * {@code contains} khác null thì chỉ lấy chunk có chuỗi đó (vd. "Nghề nghiệp:").
+     */
+    public List<ChatChunk> findVisibleChunks(UUID familyId, boolean allBranches, List<UUID> visibleBranches,
+                                             List<UUID> excludedPersonIds, String sourceType, List<UUID> sourceIds,
+                                             String contains, int limit) {
+        if (sourceIds != null && sourceIds.isEmpty()) return List.of();
+        List<Object> args = new ArrayList<>();
+        args.add(familyId);
+        String scope = visibleScope(allBranches, visibleBranches, excludedPersonIds, args);
+        args.add(sourceType);
+        String ids = "";
+        if (sourceIds != null) {
+            args.addAll(sourceIds);
+            ids = "  AND c.source_id IN (" + String.join(",", Collections.nCopies(sourceIds.size(), "?")) + ")\n";
+        }
+        if (contains != null) {
+            args.add(LikePatterns.contains(contains));
+            ids += "  AND c.content LIKE ? ESCAPE '!'\n";
+        }
+        args.add(limit);
+        return jdbcTemplate.query("""
+                SELECT c.source_type, c.source_id, c.content
+                FROM ai_embedding_chunk c
+                WHERE c.family_id = ? AND c.deleted_at IS NULL
+                """ + scope + """
+                  AND c.source_type = ?
+                """ + ids + """
+                ORDER BY c.created_at DESC, c.source_id, c.chunk_no
+                LIMIT ?
+                """, (rs, rowNum) -> new ChatChunk(rs.getString("source_type"),
+                rs.getObject("source_id", UUID.class), rs.getString("content"), 1.0), args.toArray());
     }
 
     public record ChatChunk(String sourceType, UUID sourceId, String content, double score) { }

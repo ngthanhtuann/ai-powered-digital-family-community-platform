@@ -2,7 +2,7 @@
 
 **Người viết:** TV3 | **Task Jira:** SCRUM-75 (8-05)  
 **Đối tượng:** người dùng cuối trên Web. **Mã nguồn đối chiếu:** develop.  
-**Minh chứng:** Ảnh Web và seed chụp ngày 19/11/2026 trên môi trường demo. Phạm vi SCRUM-75: Web; hướng dẫn AI và Mobile thuộc SCRUM-98 theo `README.md` của thư mục hướng dẫn.
+**Minh chứng:** Ảnh Web chụp lại ngày 10/12/2026 trên môi trường demo nạp bằng `docker/seed-demo.ps1` (dữ liệu giả); ảnh xác minh seed (`seed-data-verification.png`) giữ bản ngày 19/11/2026. Phạm vi SCRUM-75: Web; hướng dẫn AI và Mobile thuộc SCRUM-98 theo `README.md` của thư mục hướng dẫn.
 
 ## 1. Bắt đầu sử dụng
 
@@ -49,7 +49,7 @@ Khi đang chờ duyệt, chọn **Kiểm tra lại** để cập nhật trạng 
 *Form gửi yêu cầu tham gia/lập gia đình chưa có ảnh riêng; các bước trên đối chiếu mã nguồn `/join-family`.*
 
 ### 2.4 Xác minh yêu cầu (trưởng họ/trưởng chi)
-1. Mở **Duyệt yêu cầu tham gia** (`/join-requests`). Có thể sao chép mã mời ở mục **Mã để mời người thân**.
+1. Mở **Duyệt tham gia** ở nhóm *Quản lý* trên menu (trang Duyệt yêu cầu tham gia, `/join-requests`). Có thể sao chép mã mời ở mục **Mã để mời người thân**.
 2. Chọn trạng thái **Chờ duyệt**, tìm yêu cầu đúng người.
 3. Chọn **Duyệt**. Hộp thoại hiện ngày sinh người xin và tự chọn sẵn hồ sơ trên cây gia phả trùng cả họ tên và ngày sinh (nếu có đúng một hồ sơ như vậy); kiểm tra lại hồ sơ và chi rồi xác nhận **Duyệt**. Nếu không có hồ sơ chọn sẵn, gõ tên vào **Tìm hồ sơ theo tên** để chọn; khi trùng tên, đọc lời nhắn (tên cha mẹ) để chọn đúng người. Danh sách chỉ hiện hồ sơ chưa gắn tài khoản. Hoặc chọn **Từ chối**, nhập lý do nếu cần, xác nhận.
 4. Người được duyệt đăng nhập lại hoặc làm mới trạng thái để truy cập gia đình. Chỉ duyệt người thân đã được xác minh.
@@ -60,12 +60,13 @@ Khi đang chờ duyệt, chọn **Kiểm tra lại** để cập nhật trạng 
 
 ![Hộp thoại duyệt thành viên; chưa xác nhận duyệt tài khoản Tú](screenshots/auth-09-approve-member.png)
 
-*Hộp thoại duyệt thành viên; chưa xác nhận duyệt tài khoản Tú. Ảnh chụp trước SCRUM-132; hộp thoại hiện tại có thêm dòng ngày sinh người xin và ô **Tìm hồ sơ theo tên** phía trên ô chọn hồ sơ.*
+*Hộp thoại duyệt thành viên; chưa xác nhận duyệt tài khoản Tú. Hộp thoại có dòng ngày sinh người xin, ô **Tìm hồ sơ theo tên**, ô gắn với hồ sơ trên cây và ô chọn chi.*
 
 ### 2.5 Hồ sơ, đổi mật khẩu và đăng xuất
+- Bấm tên của bạn ở góc phải trên để mở menu tài khoản (**Hồ sơ cá nhân**, **Đổi mật khẩu**, **Đăng xuất**).
 - Mở phần tài khoản (`/profile/account`): cập nhật Họ tên, Ngày sinh, Số điện thoại, chọn **Lưu thay đổi**. Email đăng nhập không đổi được.
 - Mở phần đổi mật khẩu (`/profile/password`): nhập mật khẩu hiện tại, mật khẩu mới và nhập lại mật khẩu mới, chọn **Đổi mật khẩu**. Đăng nhập lại sau khi đổi.
-- Chọn **Đăng xuất** ở cuối thanh menu bên trái (dưới tên gia đình) khi kết thúc sử dụng, nhất là trên máy dùng chung.
+- Chọn **Đăng xuất** trong menu tài khoản ở góc phải trên khi kết thúc sử dụng, nhất là trên máy dùng chung.
 
 ![Hồ sơ tài khoản](screenshots/auth-04-profile.png)
 
@@ -89,7 +90,7 @@ Khi đang chờ duyệt, chọn **Kiểm tra lại** để cập nhật trạng 
 *Bảng tin và thông báo ghim.*
 
 ### 3.2 Tạo bài đăng và chia sẻ ảnh
-1. Tại **Tạo bài đăng**, chọn **Loại bài** (Bài đăng thường; Tin tức gia đình chỉ dành cho tài khoản có quyền).
+1. Bấm **+ Viết bài** để mở hộp thoại **Viết bài**, chọn **Loại bài** (Bài đăng thường; Tin tức gia đình chỉ dành cho tài khoản có quyền).
 2. Tại **Ai được xem**, chọn phạm vi phù hợp: Cả dòng họ; Chi của tôi (nếu có); Con cháu của tôi (nếu đủ điều kiện). Đọc mô tả phạm vi trước khi đăng. Bài giới hạn cho con cháu và vợ/chồng của họ không mặc nhiên hiển thị cho trưởng họ/trưởng chi.
 3. Nhập **Nội dung** (tối đa 5000 ký tự). Tại **Ảnh đính kèm**, chọn ảnh JPG/PNG/WebP, tối đa 5 MB mỗi ảnh. Chọn **Bỏ ảnh** để bỏ ảnh chọn nhầm.
 4. Chọn **Đăng bài**, chờ hoàn tất. Nếu bài đã tạo nhưng tải ảnh lỗi, chọn **Tải tiếp ảnh** hoặc **Bỏ qua ảnh còn lại**, không tạo lại bài trùng.
@@ -107,17 +108,17 @@ Khi đang chờ duyệt, chọn **Kiểm tra lại** để cập nhật trạng 
 
 *Ảnh đính kèm được xem trước.*
 
-![Bài đăng văn bản xuất hiện thành công](screenshots/community-03-post-success.png)
+![Bài đăng có ảnh xuất hiện đầu bảng tin](screenshots/community-03-post-success.png)
 
-*Bài đăng văn bản xuất hiện thành công.*
+*Bài đăng có ảnh xuất hiện đầu bảng tin sau khi đăng.*
 
-Ảnh đính kèm đã có minh chứng xem trước; bài đăng có ảnh từ seed hiển thị ở mục 3.3.
 
 ### 3.3 Sửa, xóa, reaction, bình luận
-- Với bài có quyền sửa, chọn **Sửa**, cập nhật nội dung/phạm vi, chọn **Lưu bài**. Để xóa bài thử nghiệm, chọn **Xóa**, xác nhận. Không xóa dữ liệu demo chung của nhóm.
-- Chọn cảm xúc dưới bài (ví dụ Thích, Yêu thích); chọn cảm xúc khác để đổi hoặc bấm lại cảm xúc đang chọn để bỏ.
-- Chọn **Bình luận**, nhập vào **Viết bình luận**, chọn **Gửi bình luận**. Chọn **Trả lời** dưới bình luận gốc, nhập nội dung và **Gửi trả lời**. Trả lời được tổ chức một cấp. Với bình luận có quyền, dùng **Sửa** / **Xóa**.
-- Nếu nội dung vi phạm, chọn **Báo cáo**, nhập lý do, chọn **Gửi báo cáo**. Quản trị viên sẽ xem xét.
+- Với bài có quyền sửa, bấm **⋯** ở góc bài rồi chọn **Sửa bài**, cập nhật nội dung/phạm vi, chọn **Lưu bài**. Để xóa bài thử nghiệm, bấm **⋯** rồi chọn **Xóa bài**, xác nhận. Không xóa dữ liệu demo chung của nhóm.
+- Dưới bài, bấm **Thích** để thích hoặc bỏ thích; bấm mũi tên cạnh **Thích** để chọn cảm xúc khác (Yêu thích, Vui, Buồn). Dòng phía trên hiện tổng cảm xúc và số bình luận.
+- Chọn **Bình luận** (hoặc dòng số bình luận) để mở phần bình luận, gõ vào ô **Viết bình luận** rồi nhấn Enter hoặc nút gửi (mũi tên) bên phải; Shift+Enter để xuống dòng. Chọn **Trả lời** dưới một bình luận để trả lời; trả lời được tổ chức một cấp. Nút **⋯** cạnh **Trả lời** có **Sửa**, **Xóa** với bình luận bạn có quyền.
+- Nếu nội dung vi phạm, chọn **⋯** rồi **Báo cáo** (ở bài đăng hoặc bình luận), nhập lý do, chọn **Gửi báo cáo**. Quản trị viên sẽ xem xét.
+- Xóa một ảnh trong bài (người đăng bài hoặc người kiểm duyệt): bấm biểu tượng thùng rác ở góc trên bên phải ảnh, chọn **Xóa ảnh** để xác nhận. Ảnh cũng biến mất khỏi trang cá nhân. Nếu ảnh đang được dùng ở nơi khác, hệ thống báo chưa xóa được.
 
 ![Form sửa bài](screenshots/community-05-edit-post.png)
 
@@ -132,15 +133,15 @@ Khi đang chờ duyệt, chọn **Kiểm tra lại** để cập nhật trạng 
 *Hộp thoại báo cáo bài viết.*
 
 ### 3.4 Tin tức và thông báo gia đình
-Trưởng họ/trưởng chi hoặc quản trị viên có quyền chọn loại bài **Tin tức gia đình** khi đăng. Tại mục **Thông báo gia đình**, nhập Tiêu đề và Nội dung, chọn **Ghim ở đầu bảng tin** nếu cần, chọn **Đăng thông báo**. Dùng **Sửa / ghim** hoặc **Xóa** với thông báo có quyền quản lý. Thành viên thông thường đọc tin và thông báo.
+Trưởng họ/trưởng chi hoặc quản trị viên có quyền chọn loại bài **Tin tức gia đình** khi đăng. Tại mục **Thông báo gia đình**, bấm **+ Thông báo**, nhập Tiêu đề và Nội dung, chọn **Ghim ở đầu bảng tin** nếu cần, chọn **Đăng thông báo**. Dùng **Sửa / ghim** hoặc **Xóa** với thông báo có quyền quản lý. Thành viên thông thường đọc tin và thông báo.
 
 ![Bộ lọc tin tức gia đình](screenshots/community-07-family-news.png)
 
 *Bộ lọc tin tức gia đình.*
 
-![Trưởng họ quản lý và ghim thông báo](screenshots/community-09-announcements.png)
+![Hộp thoại tạo thông báo gia đình](screenshots/community-09-announcements.png)
 
-*Trưởng họ quản lý và ghim thông báo.*
+*Hộp thoại tạo thông báo gia đình, có ô Ghim ở đầu bảng tin. Thông báo đã ghim cùng nút Sửa / ghim và Xóa xem ở ảnh bảng tin mục 3.1.*
 
 ## 4. Events — Sự kiện gia đình
 
@@ -150,32 +151,33 @@ Trưởng họ/trưởng chi hoặc quản trị viên có quyền chọn loại
 3. Chọn **Tạo sự kiện**. Kiểm tra kết quả ở danh sách phù hợp.
 4. Người tạo hoặc người có quyền quản lý chọn **Sửa**, cập nhật và **Lưu**; chọn **Hủy sự kiện** rồi xác nhận nếu cần. Chỉ thực hành hủy trên sự kiện thử nghiệm do mình tạo.
 
-![Danh sách hai sự kiện seed sắp tới](screenshots/events-01-list.png)
+![Danh sách sự kiện sắp tới](screenshots/events-01-list.png)
 
-*Danh sách hai sự kiện seed sắp tới.*
+*Danh sách sự kiện sắp tới, mỗi sự kiện có nút Sửa và Hủy sự kiện.*
 
 ![Form tạo sự kiện thử nghiệm ngày 31/12/2026](screenshots/events-02-create.png)
 
-*Form tạo sự kiện với thông tin mẫu ngày 31/12/2026. Tên trong ảnh là Giỗ Tổ họ Nguyễn; sự kiện thử sau đó mang tên Họp mặt gia đình cuối năm.*
+*Form tạo sự kiện thử Họp mặt gia đình cuối năm, ngày 31/12/2026 (dữ liệu giả).*
 
 ![Hộp thoại xác nhận hủy sự kiện thử nghiệm; phía sau có sự kiện Họp mặt gia đình cuối năm và nút Sửa](screenshots/events-09-cancel.png)
 
 *Hộp thoại xác nhận hủy sự kiện thử nghiệm; phía sau có sự kiện Họp mặt gia đình cuối năm và nút Sửa.*
 
-*Ảnh form sửa riêng chưa được thu thập. Ảnh xác nhận hủy cho thấy sự kiện thử đã xuất hiện trong danh sách. Chưa có ảnh kết quả sau khi hủy.*
+*Ảnh xác nhận hủy cho thấy sự kiện thử đã xuất hiện trong danh sách. Chưa có ảnh form sửa và ảnh kết quả sau khi hủy.*
 
 ### 4.2 RSVP và danh sách người tham dự
 1. Tại một sự kiện chưa bắt đầu, chọn **Tham dự**, **Không tham dự** hoặc **Có thể**. Có thể đổi phản hồi trước giờ bắt đầu; mỗi người chỉ có một trạng thái hiện hành.
 2. Kiểm tra số lượng theo từng trạng thái trên thẻ sự kiện.
 3. Chọn **Xem danh sách người tham dự**, sử dụng **Lọc người tham dự** nếu cần. Người có quyền quản lý thấy ô **Đã có mặt** để cập nhật điểm danh khi thích hợp.
 4. Sau khi sự kiện bắt đầu, hệ thống không cho đổi RSVP.
+5. Người tạo sự kiện, Trưởng chi trong phạm vi và Quản trị viên còn thêm hoặc gỡ người tham dự ngay trong danh sách: ở ô **Thêm người tham dự**, chọn một người rồi bấm **Thêm**. Chỉ chọn được người đã có tài khoản (người chưa có tài khoản bị làm mờ); người được thêm mặc định ở trạng thái **Có thể**. Người đã có trong danh sách thì hệ thống báo "Người này đã có trong danh sách tham dự.". Để gỡ, bấm **Gỡ** cạnh tên người đó rồi xác nhận.
 
-![RSVP Tham dự và danh sách người tham dự đã cập nhật](screenshots/events-05-rsvp-participants.png)
+![RSVP Tham dự, thêm người tham dự và danh sách đã cập nhật](screenshots/events-05-rsvp-participants.png)
 
-*RSVP Tham dự và danh sách người tham dự đã cập nhật.*
+*RSVP Tham dự và danh sách người tham dự đã cập nhật; Nguyễn Văn Hùng vừa được thêm bằng ô Thêm người tham dự nên ở trạng thái Có thể.*
 
 ### 4.3 Thư viện ảnh sự kiện
-Trong mục **Ảnh sự kiện**, xem ảnh hiện có. Nếu có quyền tải lên, chọn JPG/PNG/WebP không quá 5 MB và chọn **Tải ảnh lên**; kiểm tra ảnh trong thư viện. Nếu chưa có ảnh, hệ thống hiển thị thông báo tương ứng.
+Trong mục **Ảnh sự kiện**, xem ảnh hiện có. Nếu có quyền tải lên, chọn JPG/PNG/WebP không quá 5 MB và chọn **Tải ảnh lên**; kiểm tra ảnh trong thư viện. Nếu chưa có ảnh, hệ thống hiển thị thông báo tương ứng. Người quản lý sự kiện (người tạo, Trưởng chi trong phạm vi, Quản trị viên) xóa ảnh bằng biểu tượng thùng rác ở góc ảnh rồi xác nhận **Xóa ảnh**.
 
 ![Ảnh sự kiện hiển thị sau khi tải lên](screenshots/events-07-gallery.png)
 

@@ -7,6 +7,9 @@ import {
   type InfiniteData, type QueryKey,
 } from '@tanstack/react-query';
 import { Button } from '@/components/ui/Button';
+import { Modal } from '@/components/ui/Modal';
+import { ActionMenu } from '@/components/ui/ActionMenu';
+import { formatDateTime } from '@/lib/datetime';
 import { dashboardApi } from '@/services/dashboard';
 import { ImagePicker } from '@/components/community/ImagePicker';
 import { ProtectedPostImages } from '@/components/community/ProtectedPostImages';
@@ -18,8 +21,10 @@ import { AiSummaryPanel } from '@/components/ai/AiSummaryPanel';
 import { RecommendationsPanel } from '@/components/ai/RecommendationsPanel';
 import Link from 'next/link';
 import { Avatar } from '@/components/genealogy/PersonNode';
-import { Comments, ReportButton, dateText, errorText, inputClass, linkButtonClass, reactions } from '@/components/community/PostInteractions';
+import { Comments, PostActionBar, PostContent, ReportDialog, dateText, errorText, inputClass, postActionClass } from '@/components/community/PostInteractions';
+import { Sparkles } from 'lucide-react';
 import { setAdminFamily, useAdminFamily } from '@/components/admin/AdminFamilyPicker';
+import { useConfirm } from '@/components/ui/ConfirmDialog';
 
 type FeedPage = Awaited<ReturnType<typeof communityApi.posts>>;
 type FeedCache = InfiniteData<FeedPage, number>;
@@ -73,6 +78,7 @@ function PostCard({ post, userId, canReport, canDescendants, scopeOptions, onRea
   const [showComments, setShowComments] = useState(false);
   const [showAi, setShowAi] = useState(false);
   const [editing, setEditing] = useState(false);
+  const [reporting, setReporting] = useState(false);
   const [content, setContent] = useState(post.content);
   const currentScope = post.audience === 'DESCENDANTS' ? DESCENDANTS : post.branchId ?? '';
   const [editScope, setEditScope] = useState(currentScope);
@@ -90,6 +96,7 @@ function PostCard({ post, userId, canReport, canDescendants, scopeOptions, onRea
     mutationFn: () => communityApi.deletePost(post.id),
     onSuccess: () => client.invalidateQueries({ queryKey: ['community-posts'] }),
   });
+  const [confirm, confirmDialog] = useConfirm();
   return (
     <article id={`post-${post.id}`} className="min-w-0 rounded-xl border border-border bg-surface p-4 shadow-sm md:p-5">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
@@ -99,7 +106,7 @@ function PostCard({ post, userId, canReport, canDescendants, scopeOptions, onRea
           {post.authorPersonId
             ? <Link href={`/persons/${post.authorPersonId}`} className="break-words text-sm font-semibold hover:underline">{post.authorName}</Link>
             : <p className="break-words text-sm font-semibold">{post.authorName}</p>}
-          <p className="break-words text-xs text-text-secondary">{dateText(post.createdAt)}</p>
+          <p className="break-words text-xs text-text-secondary" title={formatDateTime(post.createdAt)}>{dateText(post.createdAt)}</p>
           <div className="mt-2 flex flex-wrap gap-2">
             <span className="rounded-full bg-surface-muted px-3 py-1 text-xs font-medium">
               {post.type === 'NEWS' ? 'Tin tức gia đình' : 'Bài đăng'}
@@ -112,23 +119,16 @@ function PostCard({ post, userId, canReport, canDescendants, scopeOptions, onRea
           </div>
           </div>
         </div>
-        {(post.createdBy === userId || post.canDelete || canReport) && (
-          <div className="flex flex-wrap gap-2">
-            {canReport && post.createdBy !== userId && (
-              <ReportButton target={{ targetType: 'POST', targetId: post.id, label: 'bài viết' }} />
-            )}
-            {post.createdBy === userId && !editing && (
-              <Button variant="secondary" fullWidth={false}
-                onClick={() => { setContent(post.content); setEditScope(currentScope); setEditing(true); }}>Sửa</Button>
-            )}
-            {post.canDelete && (
-              <Button variant="danger" fullWidth={false} loading={remove.isPending}
-                onClick={() => { if (window.confirm('Xóa bài viết này?')) remove.mutate(); }}>
-                Xóa
-              </Button>
-            )}
-          </div>
-        )}
+        {/* Sửa, Xóa, Báo cáo gom vào nút "⋯"; chỉ hiện mục người xem có quyền (BR-COM-12: không báo cáo bài của mình). */}
+        <ActionMenu label="Thao tác với bài viết" items={[
+          ...(post.createdBy === userId && !editing ? [{ label: 'Sửa bài', onSelect: () => {
+            setContent(post.content); setEditScope(currentScope); setEditing(true);
+          } }] : []),
+          ...(canReport && post.createdBy !== userId ? [{ label: 'Báo cáo bài viết', onSelect: () => setReporting(true) }] : []),
+          ...(post.canDelete ? [{ label: remove.isPending ? 'Đang xóa...' : 'Xóa bài', separated: true, onSelect: async () => {
+            if (await confirm({ title: 'Xóa bài viết?', message: 'Bài viết sẽ bị xóa khỏi bảng tin.', confirmText: 'Xóa bài viết', danger: true })) remove.mutate();
+          } }] : []),
+        ]} />
       </div>
       {editing ? (
         <form className="space-y-2" onSubmit={(event) => { event.preventDefault(); update.mutate(); }}>
@@ -152,35 +152,25 @@ function PostCard({ post, userId, canReport, canDescendants, scopeOptions, onRea
           </div>
         </form>
       ) : (
-        <p className="whitespace-pre-wrap break-words">{post.content}</p>
+        <PostContent text={post.content} />
       )}
-      {/* Công cụ AI gom vào một nút, chỉ tải khi mở, để bảng tin gọn như mạng xã hội (góp ý 16/11/2026). */}
-      {!editing && (
-        <button type="button" className={'mt-2 ' + linkButtonClass} aria-expanded={showAi}
-          onClick={() => setShowAi((value) => !value)}>
-          {showAi ? 'Ẩn công cụ AI' : '⋯ Tóm tắt AI, nội dung liên quan'}
-        </button>
-      )}
+      <ProtectedPostImages postId={post.id} preview={post.media ?? []} total={post.mediaCount ?? 0} canDelete={post.canDelete} />
+      {/* Công cụ AI là nút thứ ba trong hàng hành động, chỉ tải khi mở (góp ý 16/11/2026). */}
+      <PostActionBar post={post} onReact={(next) => onReaction(post, next)}
+        commentsOpen={showComments} onToggleComments={() => setShowComments((value) => !value)}
+        extra={!editing && (
+          <button type="button" className={postActionClass + (showAi ? ' bg-surface-muted' : '')} aria-expanded={showAi}
+            onClick={() => setShowAi((value) => !value)}>
+            <Sparkles aria-hidden="true" size={18} strokeWidth={1.5} /> Tóm tắt AI
+          </button>
+        )} />
       {!editing && showAi && <AiSummaryPanel sourceType="POST" sourceId={post.id} />}
       {!editing && showAi && <RecommendationsPanel contextType="POST" contextId={post.id} />}
-      <ProtectedPostImages postId={post.id} preview={post.media ?? []} total={post.mediaCount ?? 0} />
-      <div className="mt-4 flex flex-wrap gap-2" role="group" aria-label="Reaction">
-        {reactions.map(({ type, label }) => (
-          <button key={type} type="button" aria-pressed={post.myReaction === type}
-            className={'min-h-11 rounded-full border px-3 text-sm ' +
-              (post.myReaction === type ? 'border-primary bg-surface-muted font-semibold' : 'border-border')}
-            onClick={() => onReaction(post, post.myReaction === type ? null : type)}>
-            {label} {post.reactionCounts[type]}
-          </button>
-        ))}
-      </div>
-      <button type="button" className={'mt-2 ' + linkButtonClass}
-        onClick={() => setShowComments((value) => !value)}>
-        {showComments ? 'Ẩn bình luận' : 'Bình luận'} ({post.commentCount})
-      </button>
       {(update.isError || remove.isError) &&
         <p className="mt-2 text-error" role="alert">{errorText(update.error || remove.error)}</p>}
       {showComments && <Comments postId={post.id} userId={userId} canReport={canReport} />}
+      {reporting && <ReportDialog target={{ targetType: 'POST', targetId: post.id, label: 'bài viết' }} onClose={() => setReporting(false)} />}
+      {confirmDialog}
     </article>
   );
 }
@@ -195,6 +185,7 @@ export default function CommunityPage() {
   const [uploadProgress, setUploadProgress] = useState<number>();
   const [pendingPostId, setPendingPostId] = useState<string | null>(null);
   const [uploadedCount, setUploadedCount] = useState(0);
+  const [composing, setComposing] = useState(false);
   const adminFamily = useAdminFamily() ?? ''; // gia đình chung chọn ở header (SCRUM-118)
   const membership = useQuery({ queryKey: ['me-membership'], queryFn: communityApi.membership });
   const me = useQuery({ queryKey: ['me-user'], queryFn: communityApi.user });
@@ -256,6 +247,7 @@ export default function CommunityPage() {
       setPendingPostId(null);
       setUploadedCount(0);
       setScopeChoice(undefined);
+      setComposing(false);
       await Promise.all([
         client.invalidateQueries({ queryKey: ['community-posts'] }),
         client.invalidateQueries({ queryKey: ['post-media', postId] }),
@@ -311,9 +303,13 @@ export default function CommunityPage() {
   return (
     <main className="mx-auto max-w-3xl min-w-0 space-y-6 px-3 py-6 md:px-4 md:py-8">
       <Suspense><TargetFromUrl onChange={setTargetPostId} /></Suspense>
-      <header>
-        <h1 className="text-page-title">Bảng tin gia đình</h1>
-        <p className="mt-1 text-text-secondary">Bài đăng và tin tức trong phạm vi gia đình của bạn.</p>
+      <header className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="text-page-title">Bảng tin gia đình</h1>
+          <p className="mt-1 text-text-secondary">Bài đăng và tin tức trong phạm vi gia đình của bạn.</p>
+        </div>
+        {/* Form viết bài mở trong hộp thoại để bảng tin hiện ngay đầu trang. */}
+        {ready && <Button fullWidth={false} onClick={() => setComposing(true)}>+ Viết bài</Button>}
       </header>
       {(membership.isPending || me.isPending) && <p>Đang kiểm tra quyền thành viên...</p>}
       {(membership.isError || me.isError) && (
@@ -349,7 +345,7 @@ export default function CommunityPage() {
       )}
       {ready && (
         <>
-          <Announcements familyId={familyId} branchId={branchAdmin ? membership.data?.branchId ?? undefined : undefined}
+          <Announcements familyId={familyId} userId={me.data?.id} branchId={branchAdmin ? membership.data?.branchId ?? undefined : undefined}
             canManage={canNews} canReport={!systemAdmin} />
           <nav aria-label="Lọc bài đăng" className="flex flex-wrap border-b border-border">
             {([{ key: 'ALL', label: 'Tất cả' }, { key: 'NEWS', label: 'Tin tức gia đình' }] as const)
@@ -360,9 +356,10 @@ export default function CommunityPage() {
                   onClick={() => setTab(key)}>{label}</button>
               ))}
           </nav>
-          <form className="space-y-3 rounded-xl border border-border bg-surface p-4 md:p-5"
+          {composing && (
+          <Modal open title="Viết bài" onClose={() => { if (!create.isPending) setComposing(false); }}>
+          <form className="space-y-3"
             onSubmit={(event) => { event.preventDefault(); create.mutate(); }}>
-            <h2 className="font-semibold">Tạo bài đăng</h2>
             <label htmlFor="post-kind" className="block text-sm">Loại bài</label>
             <select id="post-kind" className={inputClass + ' h-[42px] py-0'} value={postType}
               onChange={(event) => setPostType(event.target.value as 'POST' | 'NEWS')}>
@@ -417,6 +414,8 @@ export default function CommunityPage() {
               </div>
             )}
           </form>
+          </Modal>
+          )}
           <section className="space-y-4" aria-label="Danh sách bài đăng">
             {feed.isPending && <p>Đang tải bảng tin...</p>}
             {feed.isError && (
