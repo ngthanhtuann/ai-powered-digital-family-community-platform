@@ -28,7 +28,7 @@ Quyền trong từng chức năng theo `srs.md` Phụ lục A, giống web (ví 
 ## 3. Sơ đồ điều hướng
 ### 3.1. Mô hình điều hướng
 - **React Navigation** (`architecture.md` mục 5): một stack gốc chọn nhánh theo trạng thái đăng nhập và trạng thái tham gia gia đình (`membership`); trong ứng dụng dùng **menu drawer**, mỗi mục mở một stack (danh sách → chi tiết → tạo, sửa).
-- **Menu drawer theo design system** (`design-system.md` mục 4 và 5.1: điều hướng mobile là khối cuối trang, "chuyển thành menu drawer khi làm app"). Nội dung drawer đúng component `Layout/Điều hướng mobile` (Size=360) trên page 01, đúng danh sách theo vai trò ở mục 5.2, gồm cả nhóm Quản lý (trưởng chi, trưởng họ, quản trị; Phân công trưởng chi chỉ trưởng họ, quản trị) và Quản trị hệ thống (SYSTEM_ADMIN) từ 28/11/2026. Mở bằng nút Menu trên `Layout/Header` Size=360. **Không dùng tab bar** (Jira SCRUM-84 bước 3 có ghi "tab bar", đã thống nhất đổi theo review ngày 16/10/2026).
+- **Menu drawer theo design system** (`design-system.md` mục 4 và 5.1: dưới 1024px điều hướng là ngăn kéo mở bằng nút Menu). Nội dung drawer đúng component `Layout/Điều hướng mobile` (Size=360) trên page 01, đúng danh sách theo vai trò ở mục 5.2, gồm cả nhóm Quản lý (trưởng chi, trưởng họ, quản trị; Phân công trưởng chi chỉ trưởng họ, quản trị) và Quản trị hệ thống (SYSTEM_ADMIN) từ 28/11/2026. Mở bằng nút Menu trên `Layout/Header` Size=360. **Không dùng tab bar** (Jira SCRUM-84 bước 3 có ghi "tab bar", đã thống nhất đổi theo review ngày 16/10/2026).
 - Chuông thông báo trên header mở màn Thông báo. Nút nổi "Trợ lý AI" (component trên page 06) mở màn Trợ lý AI từ mọi màn trong ứng dụng.
 
 ### 3.2. Luồng sau khi mở ứng dụng và đăng nhập (UC-AUTH-02, UC-AUTH-06)

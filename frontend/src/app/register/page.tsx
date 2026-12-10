@@ -115,6 +115,7 @@ export default function RegisterPage() {
           label="Mật khẩu"
           type="password"
           autoComplete="new-password"
+          hint="8 đến 72 ký tự"
           error={errors.password?.message}
           {...register('password')}
         />
@@ -136,7 +137,7 @@ export default function RegisterPage() {
           />
         </div>
         <p className="text-caption text-text-secondary">
-          Mật khẩu 8–72 ký tự. Bạn cần đủ {MIN_AGE} tuổi để đăng ký.
+          Bạn cần đủ {MIN_AGE} tuổi để đăng ký.
         </p>
         <Button type="submit" disabled={isSubmitting}>
           Tạo tài khoản

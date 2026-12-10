@@ -5,7 +5,7 @@ import { Bell } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { notificationsApi } from '@/services/notifications';
-import { formatDateTime } from '@/lib/datetime';
+import { formatDateTime, formatRelative } from '@/lib/datetime';
 
 /** Số chưa đọc dùng meta.total của bộ lọc isRead=false, không chỉ đếm 20 dòng trang đầu. */
 export function NotificationBell() {
@@ -63,27 +63,40 @@ export function NotificationBell() {
           aria-label="Thông báo của bạn"
           className="absolute right-0 z-50 mt-2 w-[min(22rem,calc(100vw-2rem))] rounded-card border border-border bg-surface p-3 text-left shadow-lg"
         >
-          <h2 className="mb-3 font-semibold">Thông báo</h2>
+          <div className="mb-3 flex items-baseline justify-between gap-2">
+            <h2 className="font-semibold">Thông báo</h2>
+            {(unread.data?.meta.total ?? 0) > 0 && (
+              <span className="text-caption text-text-secondary">{unread.data!.meta.total} chưa đọc</span>
+            )}
+          </div>
           {(all.isPending || unread.isPending) && <p className="text-body">Đang tải...</p>}
           {(all.isError || unread.isError) && (
             <p role="alert" className="text-body text-error">
               Không tải được thông báo.
             </p>
           )}
-          <ul className="max-h-96 space-y-2 overflow-y-auto">
+          <ul className="max-h-96 space-y-1 overflow-y-auto">
             {all.data?.items.map((item) => (
               <li
                 key={item.id}
                 className={
-                  'rounded-control p-3 text-body ' +
-                  (item.isRead ? 'bg-surface-muted' : 'border border-primary')
+                  'relative rounded-control p-3 pl-6 text-body ' +
+                  (item.isRead ? 'text-text-secondary' : 'bg-background')
                 }
               >
-                <p className="font-semibold">{item.title}</p>
-                <p className="mt-1 whitespace-pre-wrap">{item.content}</p>
-                <p className="mt-1 text-caption text-text-secondary">
-                  {formatDateTime(item.createdAt)}
+                {/* Chưa đọc: chấm màu + nền kem nhạt; đã đọc: chữ nhạt, không khung. */}
+                {!item.isRead && (
+                  <span aria-hidden="true" className="absolute left-2 top-[18px] h-2 w-2 rounded-full bg-info" />
+                )}
+                <p className={item.isRead ? '' : 'font-semibold'}>
+                  {!item.isRead && <span className="sr-only">Chưa đọc: </span>}
+                  {item.title}
                 </p>
+                <p className="mt-1 line-clamp-2 whitespace-pre-wrap">{item.content}</p>
+                <p className="mt-1 text-caption text-text-secondary" title={formatDateTime(item.createdAt)}>
+                  {formatRelative(item.createdAt)}
+                </p>
+                <div className="flex flex-wrap gap-x-4">
                 {item.refType === 'POST' && item.refId && (
                   <Link href={`/community?item=${item.refId}`} className="mt-2 inline-flex min-h-9 items-center text-body text-info underline"
                     onClick={() => { if (!item.isRead) mark.mutate(item.id); setOpen(false); }}>
@@ -106,6 +119,7 @@ export function NotificationBell() {
                     Đánh dấu đã đọc
                   </button>
                 )}
+                </div>
               </li>
             ))}
           </ul>

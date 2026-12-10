@@ -1,6 +1,8 @@
 'use client';
 
+import { useCallback, useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { dashboardApi, getManagedBranches } from '@/services/dashboard';
 import { getMyMembership, getMyProfile } from '@/services/auth';
 import { useAdminFamily } from '@/components/admin/AdminFamilyPicker';
 
@@ -33,4 +35,31 @@ export function AccessState({ loading, error }: { loading: boolean; error?: stri
     );
   }
   return null;
+}
+
+/**
+ * Người xem có quản lý được mục thuộc chi này không, giống kiểm tra phạm vi của backend
+ * (EventAccess.requireManage, platform.requireCanModerate): quản trị và trưởng họ được mọi mục;
+ * trưởng chi chỉ mục của chi mình và chi con, không được mục chung cả họ (branchId null).
+ * Dùng để ẩn nút thay vì để người dùng bấm rồi nhận 403.
+ */
+export function useBranchScope() {
+  const access = useHeritageAccess();
+  const m = access.membership.data;
+  const branchAdmin = m?.status === 'APPROVED' && m.role === 'BRANCH_ADMIN';
+  const myBranch = branchAdmin ? (m?.branchId ?? null) : null;
+  const branches = useQuery({
+    queryKey: ['dashboard-branches', m?.familyId],
+    queryFn: () => dashboardApi.branches(m?.familyId ?? ''),
+    enabled: Boolean(myBranch && m?.familyId),
+  });
+  const managed = useMemo(
+    () => new Set([myBranch, ...(myBranch ? getManagedBranches(branches.data ?? [], myBranch).map((b) => b.id) : [])]),
+    [branches.data, myBranch],
+  );
+  return useCallback(
+    (branchId?: string | null) =>
+      access.isSystemAdmin || (branchAdmin && (!myBranch || (Boolean(branchId) && managed.has(branchId ?? null)))),
+    [access.isSystemAdmin, branchAdmin, myBranch, managed],
+  );
 }

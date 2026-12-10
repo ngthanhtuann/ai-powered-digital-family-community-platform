@@ -5,6 +5,7 @@ import {
   BookOpen,
   CalendarDays,
   ChartColumn,
+  ChevronDown,
   ContactRound,
   Database,
   GitFork,
@@ -24,20 +25,25 @@ import {
   UserCog,
   UserRound,
   Users,
+  X,
   type LucideIcon,
 } from 'lucide-react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { getMyMembership, getMyProfile, logout } from '@/services/auth';
 import { memberRoleLabel } from '@/services/admin';
 import { SemanticSearchBox } from '@/components/layout/SemanticSearchBox';
 import { AdminFamilyPicker } from '@/components/admin/AdminFamilyPicker';
 import { NotificationBell } from '@/components/layout/NotificationBell';
 import { Button } from '@/components/ui/Button';
+import { ActionMenu } from '@/components/ui/ActionMenu';
 import { tokenStorage } from '@/lib/token-storage';
+import { joinRequestsApi } from '@/services/join-requests';
+import { moderationApi } from '@/services/community/posts';
 import {
+  ACCOUNT_HEADING,
   FAMILY_NAV_ITEM,
   NAV_SECTIONS,
   filterSectionsByRole,
@@ -81,6 +87,8 @@ const EXTRA_TITLES: [RegExp, string][] = [
   [/^\/persons\//, 'Trang cá nhân'],
   [/^\/profile\/account$/, 'Tài khoản đăng nhập'],
   [/^\/search$/, 'Tìm kiếm'],
+  [/^\/heritage\/outstanding-members/, 'Người tiêu biểu'],
+  [/^\/heritage\/stories\//, 'Câu chuyện gia đình'],
 ];
 
 // Trang hướng dẫn UI kit dành cho lập trình viên: không hiện cho người dùng ở bản build chạy thật.
@@ -103,14 +111,31 @@ function isCurrentRoute(pathname: string, href?: string) {
   return Boolean(href) && href === activeHref(pathname);
 }
 
+/** Số yêu cầu tham gia và báo cáo nội dung đang chờ, để trưởng họ, trưởng chi thấy ngay trên menu. */
+function usePendingCounts(role: AppRole) {
+  const enabled = role === 'BRANCH_ADMIN';
+  // Khóa bắt đầu bằng khóa của trang duyệt để duyệt xong thì số tự cập nhật.
+  const join = useQuery({
+    queryKey: ['join-requests', 'nav-count'], enabled, staleTime: 60_000,
+    queryFn: () => joinRequestsApi.list({ status: 'PENDING', page: 0 }),
+  });
+  const reports = useQuery({
+    queryKey: ['family-reports', 'nav-count'], enabled, staleTime: 60_000,
+    queryFn: () => moderationApi.reports({ status: 'PENDING', page: 0 }),
+  });
+  return { joinRequests: join.data?.meta.total ?? 0, contentReports: reports.data?.meta.total ?? 0 };
+}
+
 function MenuEntry({
   item,
   pathname,
   onNavigate,
+  count = 0,
 }: {
   item: NavItem;
   pathname: string;
   onNavigate?: () => void;
+  count?: number;
 }) {
   const Icon = ICONS[item.icon];
   const className = [
@@ -126,6 +151,11 @@ function MenuEntry({
     <>
       {icon}
       <span className="min-w-0 flex-1">{item.label}</span>
+      {count > 0 && (
+        <span className="shrink-0 rounded-full bg-surface px-2 text-caption font-semibold text-text-primary">
+          {count > 99 ? '99+' : count}<span className="sr-only"> đang chờ</span>
+        </span>
+      )}
       {!item.href && <span className="sr-only">(sắp ra mắt)</span>}
     </>
   );
@@ -149,23 +179,22 @@ function MenuEntry({
 function Navigation({
   role,
   pathname,
-  familyName,
   isPending,
   onNavigate,
   id,
 }: {
   role: AppRole;
   pathname: string;
-  familyName: string;
   isPending: boolean;
   onNavigate?: () => void;
   id?: string;
 }) {
-  const sections = filterSectionsByRole(NAV_SECTIONS, role);
+  const sections = filterSectionsByRole(NAV_SECTIONS, role).filter((section) => section.heading !== ACCOUNT_HEADING);
+  const pending = usePendingCounts(role);
   const familyPath = isPending ? '/pending-approval' : '/join-family';
 
   return (
-    <nav id={id} aria-label="Điều hướng chính" className="flex flex-1 flex-col gap-5">
+    <nav id={id} aria-label="Điều hướng chính" className="flex flex-1 flex-col gap-4">
       {role === 'UNVERIFIED' && (
         <div>
           <MenuEntry
@@ -175,44 +204,80 @@ function Navigation({
           />
         </div>
       )}
-      {sections.map((section, index) => (
-        <section key={section.heading ?? `top-${index}`}>
-          {section.heading && (
-            <h2 className="mb-1 px-3 text-caption font-semibold uppercase tracking-wide text-cream-on-dark/70">
-              {section.heading}
-            </h2>
-          )}
+      {sections.map((section, index) => {
+        const list = (
           <ul className="flex flex-col gap-1">
             {section.items.map((item) => (
               <li key={item.label}>
-                <MenuEntry item={item} pathname={pathname} onNavigate={onNavigate} />
+                <MenuEntry item={item} pathname={pathname} onNavigate={onNavigate}
+                  count={item.pendingCount ? pending[item.pendingCount] : 0} />
               </li>
             ))}
           </ul>
-        </section>
-      ))}
-      <div className="mt-auto border-t border-cream-on-dark/20 pt-4">
-        <p className="mb-3 truncate px-3 text-caption text-cream-on-dark/80">
-          {familyName || 'Chưa chọn gia đình'}
-        </p>
-        <button
-          type="button"
-          className="flex min-h-11 w-full items-center gap-3 rounded-control px-3 py-2 text-body text-cream-on-dark transition-colors hover:bg-gold-hover hover:text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-info"
-          onClick={() => {
-            onNavigate?.();
-            void logout();
-          }}
-        >
-          <LogOut aria-hidden="true" size={20} strokeWidth={1.5} />
-          Đăng xuất
-        </button>
-      </div>
+        );
+        const headingClass = 'px-3 text-caption font-semibold uppercase tracking-wide text-cream-on-dark/70';
+        return section.collapsible ? (
+          <details key={section.heading} open className="group">
+            <summary className="mb-1 flex min-h-11 cursor-pointer list-none items-center justify-between rounded-control pr-3 hover:bg-cream-on-dark/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-info [&::-webkit-details-marker]:hidden">
+              <h2 className={headingClass}>{section.heading}</h2>
+              <ChevronDown aria-hidden="true" size={16} strokeWidth={1.5}
+                className="text-cream-on-dark/70 transition-transform group-open:rotate-180" />
+            </summary>
+            {list}
+          </details>
+        ) : (
+          <section key={section.heading ?? `top-${index}`}>
+            {section.heading && <h2 className={`mb-1 ${headingClass}`}>{section.heading}</h2>}
+            {list}
+          </section>
+        );
+      })}
     </nav>
+  );
+}
+
+/** Menu ở màn dưới 1024px: ngăn kéo trượt từ trái, dùng <dialog> gốc như Modal để có sẵn khóa focus và Escape. */
+function MobileDrawer({ open, onClose, children }: { open: boolean; onClose: () => void; children: ReactNode }) {
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    if (open && !dialog.open) dialog.showModal();
+    if (!open && dialog.open) dialog.close();
+  }, [open]);
+  useEffect(() => {
+    // Phóng cửa sổ lên cỡ có sidebar thì đóng, để ngăn kéo đã ẩn không còn khóa trang.
+    const wide = window.matchMedia('(min-width: 1024px)');
+    const onChange = () => { if (wide.matches) onClose(); };
+    wide.addEventListener('change', onChange);
+    return () => wide.removeEventListener('change', onChange);
+  }, [onClose]);
+  return (
+    // Bấm nền tối để đóng; Escape đóng qua sự kiện cancel gốc của <dialog>.
+    // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions
+    <dialog
+      ref={dialogRef}
+      id="mobile-navigation"
+      aria-label="Menu"
+      onCancel={(event) => {
+        event.preventDefault();
+        onClose();
+      }}
+      onClick={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
+      className="m-0 h-dvh max-h-none w-sidebar max-w-[85vw] bg-primary p-0 backdrop:bg-primary/45 lg:hidden"
+    >
+      <div className="flex min-h-full flex-col gap-6 px-3 py-5">{children}</div>
+    </dialog>
   );
 }
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const router = useRouter();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const closeMenu = useRef(() => setMenuOpen(false)).current;
   const [hasSession, setHasSession] = useState(false);
   const publicRoute = isPublicRoute(pathname);
   useEffect(() => {
@@ -249,13 +314,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       ? 'Gia đình'
       : pathname === '/ui-kit'
         ? 'Hướng dẫn UI kit'
-        : (currentItem?.label ?? EXTRA_TITLES.find(([pattern]) => pattern.test(pathname))?.[1] ?? 'Tổng quan');
+        : (EXTRA_TITLES.find(([pattern]) => pattern.test(pathname))?.[1] ?? currentItem?.title ?? currentItem?.label ?? 'Tổng quan');
   const familyName = membership.data?.familyName ?? '';
   const accessError = profile.error ?? membership.error;
+  const accountItems = [
+    ...(NAV_SECTIONS.find((section) => section.heading === ACCOUNT_HEADING)?.items ?? []).map((item) => ({
+      label: item.label,
+      onSelect: () => router.push(item.href ?? '/'),
+    })),
+    { label: 'Đăng xuất', separated: true, onSelect: () => void logout() },
+  ];
+  const fullName = profile.data?.fullName ?? '';
 
   return (
     <div className="min-h-screen lg:flex">
-      <aside className="sticky top-0 hidden h-screen w-sidebar shrink-0 flex-col gap-6 overflow-y-auto bg-primary p-5 [scrollbar-color:theme(colors.border-strong)_transparent] [scrollbar-width:thin] lg:flex">
+      <aside className="sticky top-0 hidden h-screen w-sidebar shrink-0 flex-col gap-6 overflow-y-auto bg-primary px-3 py-5 [scrollbar-color:theme(colors.border-strong)_transparent] [scrollbar-width:thin] lg:flex">
         <Link
           href="/"
           className="rounded-control focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-info"
@@ -265,13 +338,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             {familyName || 'Cộng đồng gia đình'}
           </span>
         </Link>
-        <Navigation
-          role={role}
-          pathname={pathname}
-          familyName={familyName}
-          isPending={isPending}
-          id="desktop-navigation"
-        />
+        <Navigation role={role} pathname={pathname} isPending={isPending} id="desktop-navigation" />
         {SHOW_UI_KIT && (
           <Link href="/ui-kit" className="text-center text-caption text-cream-on-dark underline">
             Hướng dẫn UI kit
@@ -287,13 +354,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               {familyName || 'Cộng đồng gia đình'}
             </span>
           </Link>
-          <a
-            href="#mobile-navigation"
+          <button
+            type="button"
+            aria-controls="mobile-navigation"
+            aria-expanded={menuOpen}
+            onClick={() => setMenuOpen(true)}
             className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-control px-3 text-label text-cream-on-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-info"
           >
             <Menu aria-hidden="true" size={20} strokeWidth={1.5} />
             Menu
-          </a>
+          </button>
         </div>
 
         <header className="flex min-h-header items-center justify-between gap-3 border-b border-border bg-surface px-4 py-3 md:px-6 lg:px-8 lg:py-0">
@@ -316,12 +386,31 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <div className="flex items-center gap-3 text-right">
             {role === 'SYSTEM_ADMIN' && <AdminFamilyPicker />}
             {role !== 'UNVERIFIED' && <NotificationBell />}
-            {profile.data && <p className="hidden text-label md:block">{profile.data.fullName}</p>}
-            {role !== 'UNVERIFIED' && membership.data && (
-              <p className="hidden text-caption text-text-secondary md:block">
-                {role === 'SYSTEM_ADMIN' ? 'Quản trị hệ thống'
-                  : memberRoleLabel(membership.data.role, membership.data.branchId, membership.data.branchName)}
-              </p>
+            {/* Bấm tên mở menu tài khoản (Hồ sơ, Đổi mật khẩu, Đăng xuất). Tên và vai trò xếp hai dòng,
+                không xuống dòng giữa chữ, để nhãn "Trưởng họ" không bị cắt; điện thoại chỉ hiện chữ cái đầu. */}
+            {profile.data && (
+              <ActionMenu
+                label={`Tài khoản ${fullName}`}
+                items={accountItems}
+                buttonClassName="flex min-h-11 items-center gap-2 rounded-control px-2 text-text-primary hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-info"
+                icon={
+                  <>
+                    <span aria-hidden="true" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary text-label text-cream-on-dark">
+                      {fullName.trim().split(/\s+/).pop()?.charAt(0).toUpperCase()}
+                    </span>
+                    <span className="hidden shrink-0 text-right md:block">
+                      <span className="block whitespace-nowrap text-label">{fullName}</span>
+                      {role !== 'UNVERIFIED' && membership.data && (
+                        <span className="block whitespace-nowrap text-caption text-text-secondary">
+                          {role === 'SYSTEM_ADMIN' ? 'Quản trị hệ thống'
+                            : memberRoleLabel(membership.data.role, membership.data.branchId, membership.data.branchName)}
+                        </span>
+                      )}
+                    </span>
+                    <ChevronDown aria-hidden="true" size={16} strokeWidth={1.5} />
+                  </>
+                }
+              />
             )}
             {profile.isLoading && (
               <p className="hidden text-caption text-text-secondary md:block">Đang tải tài khoản...</p>
@@ -355,23 +444,30 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         </main>
 
-        <div className="bg-primary px-4 py-5 lg:hidden">
-          <Navigation
-            role={role}
-            pathname={pathname}
-            familyName={familyName}
-            isPending={isPending}
-            id="mobile-navigation"
-          />
-          {SHOW_UI_KIT && (
-            <Link
-              href="/ui-kit"
-              className="mt-4 inline-block text-caption text-cream-on-dark underline"
+        <MobileDrawer open={menuOpen} onClose={closeMenu}>
+          <div className="flex items-start justify-between gap-2">
+            <span className="min-w-0">
+              <span className="block text-section-title text-cream-on-dark">FamilyConnect</span>
+              <span className="mt-1 block truncate text-caption text-cream-on-dark/80">
+                {familyName || 'Cộng đồng gia đình'}
+              </span>
+            </span>
+            <button
+              type="button"
+              aria-label="Đóng menu"
+              onClick={closeMenu}
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-control text-cream-on-dark hover:bg-gold-hover hover:text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-info"
             >
+              <X aria-hidden="true" size={20} strokeWidth={1.5} />
+            </button>
+          </div>
+          <Navigation role={role} pathname={pathname} isPending={isPending} onNavigate={closeMenu} />
+          {SHOW_UI_KIT && (
+            <Link href="/ui-kit" onClick={closeMenu} className="text-caption text-cream-on-dark underline">
               Hướng dẫn UI kit
             </Link>
           )}
-        </div>
+        </MobileDrawer>
       </div>
     </div>
   );

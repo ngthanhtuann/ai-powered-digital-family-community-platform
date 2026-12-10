@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { ChevronDown } from 'lucide-react';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
@@ -161,18 +162,24 @@ function InviteCodes({ familyId, myBranchId }: { familyId: string; myBranchId: s
     }
     return false;
   });
+  const count = visible.length + (myBranchId === null ? 1 : 0);
   return (
-    <section className="rounded-card border border-border bg-surface p-4" aria-labelledby="ma-moi">
-      <h2 id="ma-moi" className="text-label">Mã để mời người thân</h2>
-      <p className="mt-1 text-caption text-text-secondary">
-        Gửi mã chi để yêu cầu tới thẳng trưởng chi đó; mã gia đình thì trưởng họ duyệt.
-      </p>
-      <ul className="mt-2">
+    <details className="group rounded-card border border-border bg-surface p-4">
+      <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3">
+        <span>
+          <span id="ma-moi" className="block text-label">Mã để mời người thân ({count})</span>
+          <span className="mt-1 block text-caption text-text-secondary">
+            Gửi mã chi để yêu cầu tới thẳng trưởng chi đó; mã gia đình thì trưởng họ duyệt.
+          </span>
+        </span>
+        <ChevronDown aria-hidden="true" size={18} strokeWidth={1.5} className="shrink-0 transition-transform group-open:rotate-180" />
+      </summary>
+      <ul className="mt-2" aria-labelledby="ma-moi">
         {myBranchId === null && <CopyCode label="Mã gia đình (cả dòng họ)" code={familyId} />}
         {visible.map((b) => <CopyCode key={b.id} label={`Mã chi ${b.name}`} code={b.id!} />)}
       </ul>
       {branches.isError && <p className="text-caption text-error">Không tải được danh sách chi.</p>}
-    </section>
+    </details>
   );
 }
 
@@ -210,7 +217,6 @@ export default function JoinRequestsPage() {
       )}
       {access.isAdmin && (
         <>
-          {familyId && <InviteCodes familyId={familyId} myBranchId={access.membership.data?.branchId ?? null} />}
           <div className="grid gap-3 md:grid-cols-2">
             <label className="grid gap-1.5 text-label">Trạng thái
               <select className={selectClass} value={status}
@@ -260,6 +266,7 @@ export default function JoinRequestsPage() {
                 onClick={() => setPage(page + 1)}>Trang sau</Button>
             </nav>
           )}
+          {familyId && <InviteCodes familyId={familyId} myBranchId={access.membership.data?.branchId ?? null} />}
         </>
       )}
       {approving && (

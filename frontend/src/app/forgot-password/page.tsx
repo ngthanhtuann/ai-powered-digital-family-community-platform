@@ -22,6 +22,14 @@ const schema = z.object({
 type FormValues = z.infer<typeof schema>;
 const FIELDS = ['email', 'code', 'newPassword'] as const;
 
+// Đợt 7: ba bước đánh số (học từ shadcn-admin forgot-password). Mã 8 ký tự, hết hạn 30 phút,
+// đặt lại xong mọi phiên bị thu hồi (PasswordResetService: CODE_LENGTH, TTL, revokeAllForUser).
+const STEPS = [
+  'Gọi hoặc nhắn trưởng họ (hoặc quản trị) xin mã đặt lại.',
+  'Nhập email và mã 8 ký tự nhận được (hết hạn sau 30 phút).',
+  'Đặt mật khẩu mới, mọi thiết bị sẽ phải đăng nhập lại.',
+];
+
 export default function ForgotPasswordPage() {
   const router = useRouter();
   const [alert, setAlert] = useState<FormAlert | null>(null);
@@ -43,17 +51,29 @@ export default function ForgotPasswordPage() {
   return (
     <AuthLayout
       title="Quên mật khẩu"
-      description="Nhờ trưởng họ (hoặc quản trị) cấp mã đặt lại mật khẩu, rồi nhập mã cùng mật khẩu mới ở đây. Mã dùng một lần, hết hạn sau 30 phút."
+      description="Hệ thống không gửi email. Làm theo 3 bước dưới đây; mã chỉ dùng được một lần."
       switchPrompt="Nhớ mật khẩu rồi?"
       switchHref="/login"
       switchLabel="Đăng nhập"
     >
+      <ol className="flex w-full flex-col gap-2">
+        {STEPS.map((step, i) => (
+          <li key={step} className="flex items-start gap-3 text-body text-text-primary">
+            <span aria-hidden className="flex size-6 shrink-0 items-center justify-center rounded-full bg-secondary text-caption font-semibold text-primary">
+              {i + 1}
+            </span>
+            <span className="pt-0.5">{step}</span>
+          </li>
+        ))}
+      </ol>
       {alert && <Toast variant="error" title={alert.title} message={alert.message} onClose={() => setAlert(null)} />}
       <form onSubmit={handleSubmit(onSubmit)} noValidate className="flex w-full flex-col gap-4">
         <TextField label="Email" type="email" autoComplete="email" error={errors.email?.message} {...register('email')} />
-        <TextField label="Mã đặt lại" autoComplete="one-time-code" autoCapitalize="characters" error={errors.code?.message}
-          {...register('code')} />
-        <TextField label="Mật khẩu mới" type="password" autoComplete="new-password" error={errors.newPassword?.message}
+        {/* Máy chủ tự đổi mã sang chữ hoa; ô chỉ hiển thị chữ hoa, đơn cách, giãn chữ cho dễ đọc lại. */}
+        <TextField label="Mã đặt lại (8 ký tự)" autoComplete="one-time-code" autoCapitalize="characters" spellCheck={false}
+          placeholder="K7Q2MX4P" className="font-mono uppercase tracking-[0.3em]"
+          error={errors.code?.message} {...register('code')} />
+        <TextField label="Mật khẩu mới" type="password" autoComplete="new-password" hint="8 đến 72 ký tự" error={errors.newPassword?.message}
           {...register('newPassword')} />
         <TextField label="Nhập lại mật khẩu mới" type="password" autoComplete="new-password" error={errors.confirm?.message}
           {...register('confirm')} />

@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { Suspense } from 'react';
 import { Card } from '@/components/ui/Card';
+import { useHeritageAccess } from '@/components/heritage/HeritageAccess';
 import { semanticSearch, type SemanticSearchResult } from '@/services/semantic-search';
 
 const groups: { label: string; types: SemanticSearchResult['sourceType'][] }[] = [
@@ -18,10 +19,12 @@ function SearchResults() {
   const params = useSearchParams();
   const query = params.get('q')?.trim() ?? '';
   const familyId = params.get('familyId')?.trim() || undefined;
+  const access = useHeritageAccess();
+  const needsFamily = access.isSystemAdmin && !familyId;
   const search = useQuery({
-    queryKey: ['semantic-search', query],
+    queryKey: ['semantic-search', query, familyId],
     queryFn: () => semanticSearch(query, 0, familyId),
-    enabled: query.length > 0,
+    enabled: query.length > 0 && !needsFamily,
     retry: false,
   });
 
@@ -34,6 +37,11 @@ function SearchResults() {
           query ? `Kết quả cho “${query}”` : 'Nhập câu hỏi vào thanh tìm kiếm phía trên.'
         }
       >
+        {needsFamily && (
+          <p role="alert" className="text-body text-text-secondary">
+            Chọn gia đình ở ô &quot;Đang xem&quot; trên cùng trước, rồi tìm lại.
+          </p>
+        )}
         {search.isLoading && (
           <p role="status" className="text-body text-text-secondary">
             Đang tìm trong dữ liệu gia đình…

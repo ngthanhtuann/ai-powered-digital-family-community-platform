@@ -225,6 +225,8 @@ public class PdfReportGenerator {
 
         private void drawText(String value, PDType0Font font, float size, float x, float baseline)
                 throws IOException {
+            // Nền tiêu đề bảng và cột biểu đồ đổi màu tô; chữ luôn vẽ màu đen để không bị nhạt.
+            stream.setNonStrokingColor(0f, 0f, 0f);
             stream.beginText();
             stream.setFont(font, size);
             stream.newLineAtOffset(x, baseline);

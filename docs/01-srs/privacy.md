@@ -36,7 +36,7 @@ Có 4 vai trò: `GUEST` (khách), `MEMBER` (thành viên), `BRANCH_ADMIN` (trư�
 **Trẻ em (dưới 16 tuổi, tính từ ngày sinh):**
 - Thành viên thường chỉ thấy **tên, quan hệ trong cây, năm sinh**; ẩn ngày sinh đầy đủ, liên hệ, trường học.
 - **Không tạo tài khoản đăng nhập riêng**; hồ sơ do cha mẹ hoặc trưởng chi quản lý.
-- **Không đưa vào ngữ cảnh gửi AI**, chỉ giữ họ tên và quan hệ tối giản.
+- **Không đưa hồ sơ trẻ vào ngữ cảnh gửi AI.** Trợ lý AI chỉ được biết họ tên, giới tính, quan hệ, thứ tự sinh (con cả, con út, cháu lớn nhất...) và nhãn "dưới 16 tuổi" của trẻ; không gửi và không trả lời năm sinh, ngày sinh, tuổi, nơi ở, nghề nghiệp của trẻ. Câu hỏi lọc theo tỉnh/thành chỉ đếm số trẻ, không nêu tên. Nội dung bài đăng, câu chuyện do thành viên viết được giữ nguyên, kể cả khi có nhắc tuổi trẻ.
 
 **Người đã mất:**
 - Hiển thị đầy đủ họ tên, năm sinh, ngày mất, nơi an táng cho thành viên đã xác minh (giá trị cốt lõi của gia phả).
@@ -50,7 +50,7 @@ Có 4 vai trò: `GUEST` (khách), `MEMBER` (thành viên), `BRANCH_ADMIN` (trư�
 ## 6. Dữ liệu gửi cho AI (LLM bên ngoài)
 **Được gửi:** họ tên, quan hệ, năm sinh, nghề nghiệp mức chung, tỉnh/thành nơi ở (chỉ người từ 16 tuổi, không gửi địa chỉ chi tiết; chốt 18/10/2026) của người **cùng gia đình** với người hỏi; nội dung bài đăng, câu chuyện, tài liệu trong phạm vi gia đình.
 
-**Không bao giờ gửi:** mật khẩu, token, email, số điện thoại, địa chỉ chi tiết, địa chỉ IP, thông tin trẻ em (ngoài họ tên và quan hệ), dữ liệu của gia đình khác.
+**Không bao giờ gửi:** mật khẩu, token, email, số điện thoại, địa chỉ chi tiết, địa chỉ IP, thông tin trẻ em (ngoài họ tên, giới tính, quan hệ, thứ tự sinh và nhãn "dưới 16 tuổi", xem mục 4), dữ liệu của gia đình khác.
 
 **Gói miễn phí của nhà cung cấp LLM:** ở gói miễn phí Gemini API, nội dung gửi đi được Google dùng để cải thiện sản phẩm (trang giá Google, tra ngày 09/10/2026; `adr-ai-spike.md` mục 3.4). Vì vậy khi phát triển và thử nghiệm chỉ dùng **dữ liệu giả**; trước khi chạy với dữ liệu gia đình thật phải chuyển sang gói trả phí (không dùng dữ liệu để cải thiện sản phẩm) hoặc được cả nhóm chấp nhận rủi ro bằng văn bản.
 

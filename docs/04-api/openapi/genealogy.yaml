@@ -313,6 +313,7 @@ paths:
         - $ref: '#/components/parameters/sort'
         - { name: q, in: query, description: 'Tìm theo một phần họ tên, không phân biệt hoa thường và không dấu (gõ "to" khớp "Tổ")', schema: { type: string } }
         - { name: branchId, in: query, description: Lọc theo chi họ, schema: { type: string, format: uuid } }
+        - { name: isDeceased, in: query, description: 'Lọc theo trạng thái: true chỉ người đã mất, false chỉ người còn sống; bỏ trống thì lấy tất cả', schema: { type: boolean } }
       responses:
         '200':
           description: Thành công

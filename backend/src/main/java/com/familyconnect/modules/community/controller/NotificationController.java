@@ -13,7 +13,7 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/api/v1/notifications")
 public class NotificationController {
-    public record MarkReadRequest(@NotNull Boolean isRead) {}
+    public record MarkReadRequest(@NotNull(message = "Thiếu trạng thái đã đọc") Boolean isRead) {}
     private final NotificationService service;
     public NotificationController(NotificationService service) { this.service = service; }
 

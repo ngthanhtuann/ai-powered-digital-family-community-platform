@@ -2,8 +2,9 @@
 
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import Link from 'next/link';
+import { usePathname, useRouter } from 'next/navigation';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { applyServerError, type FormAlert } from '@/components/auth/form-errors';
@@ -65,6 +66,51 @@ const PASSWORD_FIELDS = ['currentPassword', 'newPassword'] as const;
 
 type Alert = FormAlert & { variant: 'success' | 'error' };
 
+// Đợt 7: khung Cài đặt tài khoản có menu trái (học từ shadcn-admin features/settings).
+// Mỗi mục vẫn là một đường dẫn riêng nên liên kết cũ /profile/account, /profile/password vẫn chạy.
+const SETTINGS_TABS = [
+  { href: '/profile/account', label: 'Hồ sơ', icon: '👤' },
+  { href: '/profile/password', label: 'Mật khẩu', icon: '🔒' },
+];
+
+export function AccountSettingsShell({ children }: { children: ReactNode }) {
+  const pathname = usePathname();
+  return (
+    <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
+      <div className="flex flex-col gap-1">
+        <h1 className="text-page-title">Cài đặt tài khoản</h1>
+        <p className="text-body text-text-secondary">Quản lý hồ sơ đăng nhập và mật khẩu.</p>
+      </div>
+      <div className="flex flex-col gap-6 md:flex-row md:items-start">
+        {/* Màn hẹp: hai thẻ ngang ở trên; từ 768px: menu dọc bên trái. */}
+        <nav aria-label="Cài đặt tài khoản" className="flex gap-2 md:w-52 md:shrink-0 md:flex-col">
+          {SETTINGS_TABS.map((tab) => {
+            const active = pathname === tab.href;
+            return (
+              <Link
+                key={tab.href}
+                href={tab.href}
+                aria-current={active ? 'page' : undefined}
+                className={[
+                  'flex h-11 flex-1 items-center gap-2 rounded-control px-3 text-label md:flex-none',
+                  'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-info',
+                  active
+                    ? 'bg-surface text-text-primary shadow-card ring-1 ring-border'
+                    : 'text-text-secondary hover:bg-surface-muted hover:text-text-primary',
+                ].join(' ')}
+              >
+                <span aria-hidden>{tab.icon}</span>
+                {tab.label}
+              </Link>
+            );
+          })}
+        </nav>
+        <div className="min-w-0 flex-1">{children}</div>
+      </div>
+    </div>
+  );
+}
+
 export function ProfileForm() {
   const queryClient = useQueryClient();
   const [alert, setAlert] = useState<Alert | null>(null);
@@ -109,7 +155,7 @@ export function ProfileForm() {
   };
 
   return (
-    <Card title="Hồ sơ cá nhân" description="Email dùng để đăng nhập, không đổi được.">
+    <Card title="Hồ sơ" description="Email dùng để đăng nhập, không đổi được.">
       {profile.isLoading && (
         <p role="status" className="text-body text-text-secondary">
           Đang tải hồ sơ...
@@ -222,6 +268,7 @@ export function ChangePasswordForm() {
             label="Mật khẩu mới"
             type="password"
             autoComplete="new-password"
+            hint="8 đến 72 ký tự"
             error={errors.newPassword?.message}
             {...register('newPassword')}
           />

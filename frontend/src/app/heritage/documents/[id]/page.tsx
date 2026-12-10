@@ -12,6 +12,7 @@ import { ApiError } from '@/lib/api';
 import { heritageApi, heritageDownloadName } from '@/services/heritage';
 import { AiSummaryPanel } from '@/components/ai/AiSummaryPanel';
 import { formatDate } from '@/lib/datetime';
+import { useConfirm } from '@/components/ui/ConfirmDialog';
 
 export default function HeritageDocumentDetailsPage() {
   const { id } = useParams<{ id: string }>();
@@ -112,9 +113,10 @@ export default function HeritageDocumentDetailsPage() {
     (access.profile.error as Error | undefined)?.message;
   const item = document.data;
 
+  const [confirm, confirmDialog] = useConfirm();
   return (
     <HeritagePage>
-      <HeritageHeader />
+      <HeritageHeader title="Chi tiết tài liệu" />
       <div className="mt-6">
         <AccessState loading={isLoading} error={loadError} />
         {item && (
@@ -151,7 +153,7 @@ export default function HeritageDocumentDetailsPage() {
                   maxLength={50}
                 />
                 <div className="flex flex-wrap gap-3">
-                  <Button type="submit" className="w-auto" disabled={update.isPending}>
+                  <Button type="submit" fullWidth={false} disabled={update.isPending}>
                     Lưu thay đổi
                   </Button>
                   <button
@@ -209,8 +211,8 @@ export default function HeritageDocumentDetailsPage() {
                     <button
                       type="button"
                       className="text-label text-error underline"
-                      onClick={() => {
-                        if (window.confirm('Xóa mềm tài liệu này? Tệp đính kèm sẽ được giữ lại.'))
+                      onClick={async () => {
+                        if (await confirm({ title: 'Xóa tài liệu?', message: 'Tài liệu sẽ bị xóa mềm; tệp đính kèm vẫn được giữ lại.', confirmText: 'Xóa tài liệu', danger: true }))
                           remove.mutate();
                       }}
                       disabled={remove.isPending}
@@ -235,6 +237,7 @@ export default function HeritageDocumentDetailsPage() {
           Quay lại kho di sản
         </Link>
       </div>
+      {confirmDialog}
     </HeritagePage>
   );
 }

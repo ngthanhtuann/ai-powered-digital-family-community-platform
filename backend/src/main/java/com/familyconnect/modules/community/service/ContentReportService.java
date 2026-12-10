@@ -6,8 +6,11 @@ import com.familyconnect.common.exception.ErrorCode;
 import com.familyconnect.common.util.AfterCommit;
 import com.familyconnect.modules.ai.api.AiGateway;
 import com.familyconnect.modules.auth.api.ContentModerationPort;
+import com.familyconnect.modules.community.dto.CommunityDto.ModerationReport;
+import com.familyconnect.modules.community.dto.CommunityDto.PageSuccess;
 import com.familyconnect.modules.community.dto.CommunityDto.ReportInput;
 import com.familyconnect.modules.community.dto.CommunityDto.ReportView;
+import com.familyconnect.modules.community.dto.CommunityDto.ReviewAction;
 import com.familyconnect.modules.community.repository.JdbcContentReportStore;
 import com.familyconnect.modules.community.repository.JdbcContentReportStore.Target;
 import com.familyconnect.modules.community.repository.JdbcContentReportStore.Reporter;
@@ -102,14 +105,81 @@ public class ContentReportService implements ContentModerationPort {
         boolean ascending = order != null && order.isAscending();
         JdbcContentReportStore.Page found = store.find(status, type, ascending, pageable.getPageSize(),
                 pageable.getOffset());
-        // Chủ nội dung đọc theo lô, mỗi loại nội dung một truy vấn, thay vì một truy vấn mỗi báo cáo.
+        return new PageImpl<>(withOwners(found.items()), pageable, found.total());
+    }
+
+    /** Chủ nội dung đọc theo lô, mỗi loại nội dung một truy vấn, thay vì một truy vấn mỗi báo cáo. */
+    private List<ContentReportView> withOwners(List<ContentReportView> views) {
         Map<ContentType, Map<UUID, UUID>> owners = new EnumMap<>(ContentType.class);
-        found.items().stream().collect(Collectors.groupingBy(ContentReportView::targetType,
+        views.stream().collect(Collectors.groupingBy(ContentReportView::targetType,
                         Collectors.mapping(ContentReportView::targetId, Collectors.toSet())))
                 .forEach((targetType, ids) -> owners.put(targetType, store.ownersOf(targetType, ids)));
-        List<ContentReportView> items = found.items().stream()
+        return views.stream()
                 .map(v -> withOwner(v, owners.getOrDefault(v.targetType(), Map.of()).get(v.targetId()))).toList();
-        return new PageImpl<>(items, pageable, found.total());
+    }
+
+    // ---- Trưởng họ, trưởng chi xử lý báo cáo trong phạm vi (UC-AUTH-09 luồng 2c, 2d; BR-AUTH-15 tầng 3) ----
+
+    /** GET /content-reports: trưởng họ cả gia đình; trưởng chi chỉ nội dung thuộc chi mình và chi con. */
+    @Transactional(readOnly = true)
+    public PageSuccess<ModerationReport> listInScope(ReportStatus status, ContentType type, int page, int size,
+                                                     String sort) {
+        Actor actor = requireFamilyModerator();
+        if (page < 0) throw ApiException.invalidField("page", "page phải bắt đầu từ 0");
+        if (size < 1 || size > 100) throw ApiException.invalidField("size", "size phải từ 1 đến 100");
+        boolean ascending = switch (sort == null ? "createdAt,desc" : sort) {
+            case "createdAt,desc" -> false;
+            case "createdAt,asc" -> true;
+            default -> throw ApiException.invalidField("sort", "Giá trị sort không hợp lệ");
+        };
+        // Trưởng họ: null là không lọc chi. Trưởng chi: chỉ chi canModerate (BR-COM-05, 06), bỏ nội dung toàn gia đình.
+        List<UUID> branches = actor.branchId() == null ? null : store.reportBranchIds(actor.familyId()).stream()
+                .filter(branch -> platform.canModerate(actor, actor.familyId(), branch)).toList();
+        if (branches != null && branches.isEmpty()) {
+            return PageSuccess.of(List.of(), page, size, 0);
+        }
+        JdbcContentReportStore.Page found = store.find(status == null ? ReportStatus.PENDING : status, type,
+                actor.familyId(), branches, ascending, size, (long) page * size);
+        return PageSuccess.of(toModeration(withOwners(found.items())), page, size, found.total());
+    }
+
+    /** PATCH /content-reports/{id}: ngoài phạm vi trả 404; không khôi phục nội dung do SYSTEM_ADMIN ẩn (409). */
+    @Transactional
+    public ModerationReport reviewInScope(UUID reportId, ReviewAction action) {
+        Actor actor = requireFamilyModerator();
+        ContentReportView report = store.lock(reportId)
+                .filter(r -> platform.canModerate(actor, r.familyId(), store.branchOfReport(r.id())))
+                .orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND_001));
+        if (action == ReviewAction.RESTORE_CONTENT && report.status() == ReportStatus.HIDDEN
+                && store.updatedBy(reportId).map(platform::isSystemAdmin).orElse(false)) {
+            throw new ApiException(ErrorCode.ADM_002,
+                    "Nội dung do quản trị hệ thống ẩn, chỉ quản trị hệ thống khôi phục được");
+        }
+        ContentReportView done = switch (action) {
+            case HIDE_CONTENT -> hideContent(reportId, actor.userId());
+            case DISMISS -> dismissReport(reportId, actor.userId());
+            case RESTORE_CONTENT -> restoreContent(reportId, actor.userId());
+        };
+        return toModeration(List.of(done)).get(0);
+    }
+
+    /** Thứ tự conventions.md: chưa xác minh PERM_002 trước, sai vai trò PERM_001 (SYSTEM_ADMIN dùng /admin). */
+    private Actor requireFamilyModerator() {
+        Actor actor = platform.requireAuthenticatedActor();
+        if (!actor.verified()) {
+            throw new ApiException(ErrorCode.PERM_002);
+        }
+        if (actor.role() != Role.BRANCH_ADMIN) {
+            throw new ApiException(ErrorCode.PERM_001);
+        }
+        return actor;
+    }
+
+    private List<ModerationReport> toModeration(List<ContentReportView> views) {
+        Map<UUID, String> names = platform.authorNames(views.stream().map(ContentReportView::contentOwnerId)
+                .filter(java.util.Objects::nonNull).collect(Collectors.toSet()));
+        return views.stream().map(v -> ModerationReport.of(v,
+                v.contentOwnerId() == null ? null : names.get(v.contentOwnerId()))).toList();
     }
 
     @Override

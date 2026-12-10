@@ -2,7 +2,7 @@ import dagre from 'dagre';
 import type { TreeEdge, TreeNode } from '@/services/genealogy';
 
 export type XY = { x: number; y: number };
-const GAP = 24;
+const GAP = 64; // đủ chỗ cho nhãn "đã ly hôn" trên dây vợ chồng
 
 /**
  * Vợ/chồng không có cha mẹ trên cây (người kết hôn vào dòng họ) được đặt cạnh người kia, cùng hàng.
@@ -39,6 +39,15 @@ export function layoutTree(
   const guests = new Map<string, string[]>();
   anchors.forEach((host, guest) => guests.set(host, [...(guests.get(host) ?? []), guest]));
 
+  // Vợ/chồng cũ (ly hôn, góa) đứng bên trái, vợ/chồng hiện tại bên phải người trong tộc, để dây hôn nhân không cắt qua khung khác.
+  const status = new Map<string, string>();
+  for (const e of edges) {
+    if (e.type !== 'MARRIAGE') continue;
+    status.set(`${e.source}|${e.target}`, e.status ?? '');
+    status.set(`${e.target}|${e.source}`, e.status ?? '');
+  }
+  const isFormer = (host: string, guest: string) => (status.get(`${host}|${guest}`) ?? 'MARRIED') !== 'MARRIED';
+
   const g = new dagre.graphlib.Graph();
   g.setGraph({ rankdir: 'TB', nodesep: 48, ranksep: 80 });
   g.setDefaultEdgeLabel(() => ({}));
@@ -64,10 +73,46 @@ export function layoutTree(
     const box = g.node(id);
     const left = box.x - box.width / 2;
     const top = box.y - height / 2;
-    positions.set(id, { x: left, y: top });
-    (guests.get(id) ?? []).forEach((guest, i) => positions.set(guest, { x: left + (i + 1) * (width + GAP), y: top }));
+    const all = guests.get(id) ?? [];
+    const former = all.filter((guest) => isFormer(id, guest));
+    const current = all.filter((guest) => !isFormer(id, guest));
+    const step = width + GAP;
+    former.forEach((guest, i) => positions.set(guest, { x: left + i * step, y: top }));
+    positions.set(id, { x: left + former.length * step, y: top });
+    current.forEach((guest, i) => positions.set(guest, { x: left + (former.length + i + 1) * step, y: top }));
   }
   return positions;
+}
+
+/**
+ * Chế độ "Theo một người" (học từ family-chart calculateTree: main_id, ancestry_depth, progeny_depth, show_siblings_of_main):
+ * tổ tiên `up` đời, anh chị em, con cháu `down` đời; người ở dòng dưới kèm vợ/chồng để con có đủ cha mẹ.
+ */
+export function personView(edges: TreeEdge[], centerId: string, up: number, down: number): Set<string> {
+  const parentsOf = new Map<string, string[]>();
+  const childrenOf = new Map<string, string[]>();
+  const spousesOf = new Map<string, string[]>();
+  const add = (map: Map<string, string[]>, key: string, value: string) => map.set(key, [...(map.get(key) ?? []), value]);
+  for (const e of edges) {
+    const [s, t] = [e.source ?? '', e.target ?? ''];
+    if (e.type === 'PARENT_CHILD') { add(parentsOf, t, s); add(childrenOf, s, t); }
+    else if (e.type === 'MARRIAGE') { add(spousesOf, s, t); add(spousesOf, t, s); }
+  }
+  const shown = new Set([centerId]);
+  let level = [centerId];
+  for (let i = 0; i < up; i++) {
+    level = level.flatMap((id) => parentsOf.get(id) ?? []);
+    level.forEach((id) => shown.add(id));
+  }
+  if (up > 0) (parentsOf.get(centerId) ?? []).flatMap((p) => childrenOf.get(p) ?? []).forEach((id) => shown.add(id));
+  const line = [centerId];
+  level = [centerId];
+  for (let i = 0; i < down; i++) {
+    level = level.flatMap((id) => childrenOf.get(id) ?? []);
+    line.push(...level);
+  }
+  line.forEach((id) => { shown.add(id); (spousesOf.get(id) ?? []).forEach((s) => shown.add(s)); });
+  return shown;
 }
 
 /** Người bị ẩn khi thu các nhánh trong collapsed: hậu duệ, và vợ/chồng không có cha mẹ của người bị ẩn. */

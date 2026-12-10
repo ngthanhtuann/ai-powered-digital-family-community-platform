@@ -43,6 +43,8 @@ Lưu ý: người chưa xác minh vẫn được đăng nhập, sửa hồ sơ m
 ### 3.2. Chống IDOR (`IDOR`)
 Mỗi API có một test case: gia đình A gọi dữ liệu gia đình B (đổi ID trên đường dẫn, query hoặc body) phải nhận 403 `PERM_001`; danh sách của A không chứa bản ghi của B (`genealogy.md` BR-GEN-14).
 
+Ngoại lệ: `PATCH /content-reports/{id}` trả 404 `NOT_FOUND_001` khi báo cáo ngoài phạm vi (gia đình khác, hoặc trưởng chi xử lý báo cáo của chi khác hay của nội dung toàn dòng họ), và `GET /content-reports` của trưởng chi không chứa báo cáo ngoài chi mình và chi con (`auth.md` UC-AUTH-09 luồng 2c, 3c).
+
 ### 3.3. Tải tệp (`FILE`)
 
 | Tình huống | Kết quả |

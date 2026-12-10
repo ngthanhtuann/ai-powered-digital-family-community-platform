@@ -12,6 +12,9 @@ import { ApiError } from '@/lib/api';
 import { heritageApi } from '@/services/heritage';
 import { AiSummaryPanel } from '@/components/ai/AiSummaryPanel';
 import { formatDate } from '@/lib/datetime';
+import { useConfirm } from '@/components/ui/ConfirmDialog';
+import { PersonPicker } from '@/components/genealogy/PersonPicker';
+import { useAdminFamily } from '@/components/admin/AdminFamilyPicker';
 
 export default function FamilyStoryDetailsPage() {
   const { id } = useParams<{ id: string }>();
@@ -24,6 +27,8 @@ export default function FamilyStoryDetailsPage() {
   const [relatedPersonId, setRelatedPersonId] = useState('');
   const [error, setError] = useState('');
   const story = useQuery({ queryKey: ['heritage-story', id], queryFn: () => heritageApi.story(id) });
+  const adminFamily = useAdminFamily() ?? ''; // quản trị hệ thống: gia đình chọn ở header (SCRUM-118)
+  const familyId = access.familyId ?? (/^[0-9a-f-]{36}$/i.test(adminFamily.trim()) ? adminFamily.trim() : '');
 
   const update = useMutation({
     mutationFn: () => heritageApi.updateStory(id, {
@@ -59,9 +64,10 @@ export default function FamilyStoryDetailsPage() {
   const isAuthor = item?.authorId === access.profile.data?.id;
   const canManage = access.isAdmin || isAuthor;
 
+  const [confirm, confirmDialog] = useConfirm();
   return (
     <HeritagePage>
-      <HeritageHeader />
+      <HeritageHeader title="Câu chuyện gia đình" />
       <div className="mt-6">
         <AccessState loading={isLoading} error={loadError} />
         {item && (
@@ -76,13 +82,16 @@ export default function FamilyStoryDetailsPage() {
                 }}
               >
                 <TextField label="Tiêu đề" value={title} onChange={(event) => setTitle(event.target.value)} maxLength={200} required />
-                <TextField label="Related person ID (không bắt buộc)" value={relatedPersonId} onChange={(event) => setRelatedPersonId(event.target.value)} />
+                {familyId && (
+                  <PersonPicker label="Thành viên liên quan (không bắt buộc)" familyId={familyId} value={relatedPersonId}
+                    emptyLabel="Không gắn với ai" onChange={setRelatedPersonId} />
+                )}
                 <label className="flex flex-col gap-1.5 text-label">
                   Nội dung câu chuyện
                   <textarea value={content} onChange={(event) => setContent(event.target.value)} rows={12} required className="min-h-64 rounded-control border border-border-strong bg-surface-muted px-3 py-2 text-body" />
                 </label>
                 <div className="flex flex-wrap gap-3">
-                  <Button type="submit" className="w-auto" disabled={update.isPending}>Lưu thay đổi</Button>
+                  <Button type="submit" fullWidth={false} disabled={update.isPending}>Lưu thay đổi</Button>
                   <button type="button" className="text-label underline" onClick={() => setEditing(false)}>Hủy</button>
                 </div>
               </form>
@@ -102,8 +111,8 @@ export default function FamilyStoryDetailsPage() {
                       setRelatedPersonId(item.relatedPersonId ?? '');
                       setEditing(true);
                     }}>Sửa câu chuyện</button>
-                    <button type="button" className="text-label text-error underline" onClick={() => {
-                      if (window.confirm('Xóa mềm câu chuyện này?')) remove.mutate();
+                    <button type="button" className="text-label text-error underline" onClick={async () => {
+                      if (await confirm({ title: 'Xóa câu chuyện?', message: 'Câu chuyện sẽ bị xóa mềm khỏi kho di sản.', confirmText: 'Xóa câu chuyện', danger: true })) remove.mutate();
                     }} disabled={remove.isPending}>Xóa câu chuyện</button>
                   </div>
                 )}
@@ -114,6 +123,7 @@ export default function FamilyStoryDetailsPage() {
         )}
         <Link className="mt-5 inline-block text-label text-info underline" href="/heritage">Quay lại kho di sản</Link>
       </div>
+      {confirmDialog}
     </HeritagePage>
   );
 }

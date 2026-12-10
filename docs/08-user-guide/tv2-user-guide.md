@@ -42,6 +42,16 @@
 
 ![Màn hình công cụ Tra cứu xưng hô](images/03_tra_cuu_xung_ho.png)
 
+#### 2.1.4. Thông tin dòng họ, chi họ và xóa hồ sơ
+
+Mục 1 đến 3 làm ở trang **Trưởng chi**, chỉ Trưởng họ và Quản trị viên hệ thống dùng được. Mục 4 dành cho người quản lý hồ sơ đó (Trưởng chi trong phạm vi chi mình, Trưởng họ, Quản trị viên).
+
+1. **Sửa tên, mô tả dòng họ:** vào nhóm *Quản lý* → **Trưởng chi**. Thẻ **Dòng họ** ở đầu trang hiện tên và mô tả; bấm **Sửa thông tin**, sửa rồi lưu. Tên dòng họ bắt buộc, tối đa 150 ký tự.
+2. **Xóa dòng họ (chỉ Quản trị viên hệ thống):** cũng trên thẻ **Dòng họ**, bấm nút **⋯** → **Xóa dòng họ** → xác nhận. Dòng họ còn thành viên thì hệ thống từ chối (`GEN_001`); xóa xong, ô chọn gia đình tự bỏ chọn.
+3. **Xóa chi:** ở danh sách chi trên cùng trang, bấm **⋯** cạnh chi → **Xóa chi** → xác nhận. Chi còn thành viên hoặc còn chi con thì không xóa được (`GEN_002`); chuyển thành viên, xóa chi con trước.
+4. **Xóa hồ sơ thành viên:** mở hồ sơ của người đó (từ **Thành viên** hoặc bấm vào ô trên **Cây gia phả**), bấm **⋯** ở đầu trang → **Xóa hồ sơ** → xác nhận. Nút chỉ hiện với người có quyền quản lý hồ sơ. Hồ sơ còn quan hệ cha-mẹ-con hoặc hôn nhân thì không xóa được (`GEN_004`): gỡ các quan hệ đó trước. Xóa xong, hệ thống quay về cây gia phả.
+
+
 ---
 
 ### 2.2. Phân hệ Kho di sản (Heritage)
@@ -49,7 +59,7 @@
 #### 2.2.1. Quản lý Lịch sử dòng họ, Người tiêu biểu và Câu chuyện gia đình
 
 1. Trên thanh menu bên trái, chọn mục **Lịch sử dòng họ** (thuộc nhóm *Kho di sản*).
-2. Tại giao diện **Kho di sản**, người dùng có thể theo dõi:
+2. Tại giao diện **Lịch sử dòng họ**, người dùng có thể theo dõi:
    * **Tư liệu lịch sử:** Các bài viết ghi chép lịch sử hình thành và phát triển của dòng họ (có thể lọc theo danh mục).
    * **Câu chuyện gia đình:** Các giai thoại, ký ức truyền thống được lưu truyền qua các thế hệ.
 
@@ -63,7 +73,8 @@
 
 4. **Quản lý danh sách Người tiêu biểu:**
    * Bấm nút **Người tiêu biểu** ở góc trên bên phải để mở trang quản lý các nhân vật có công trạng, đóng góp nổi bật cho dòng họ và đất nước.
-   * Chọn **Thành viên**, nhập **Thành tích** và bấm **Thêm người tiêu biểu** để ghi danh; có thể bấm **Sửa** hoặc **Xóa** ở danh sách bên dưới để cập nhật.
+   * Bấm **+ Thêm người tiêu biểu**; trong hộp thoại, chọn **Thành viên**, nhập **Thành tích** và **Thứ tự hiển thị** (số nhỏ hiện trước), bấm **Thêm** để ghi danh.
+   * Muốn cập nhật, bấm **⋯** trên thẻ người đó rồi chọn **Sửa thành tích và thứ tự** hoặc **Bỏ khỏi danh sách**.
 
 ![Màn hình quản lý Người tiêu biểu](images/04_lich_su_dong_ho_3.png)
 
@@ -71,9 +82,10 @@
 
 1. Trên thanh menu bên trái, chọn mục **Thư viện ảnh**.
 2. **Tải ảnh mới lên thư viện:**
-   * Bấm **Choose File** để chọn tệp hình ảnh từ máy tính.
-   * Nhập **Chú thích** mô tả cho bức ảnh và bấm nút **Tải ảnh lên**.
+   * Bấm **+ Thêm ảnh** để mở hộp thoại **Thêm ảnh vào thư viện**.
+   * Bấm **Chọn ảnh** để chọn tệp hình ảnh từ máy tính, nhập **Chú thích** mô tả cho bức ảnh rồi bấm **Tải ảnh lên**.
 3. Các hình ảnh đã đăng tải sẽ hiển thị trong mục **Thư viện ảnh** bên dưới để toàn thể thành viên cùng xem và lưu giữ kỷ niệm.
+4. **Xóa ảnh (Trưởng chi, Trưởng họ, Quản trị viên):** bấm vào ảnh để mở khung xem lớn, bấm **Xóa ảnh**, rồi bấm **Xóa ảnh** lần nữa ở dòng xác nhận. Ảnh đang gắn với một tài liệu trong **Kho lưu trữ số** thì không xóa được; gỡ ảnh khỏi tài liệu trước.
 
 ![Màn hình Thư viện ảnh dòng họ](images/05_thu_vien_anh.png)
 
@@ -100,7 +112,7 @@
 #### 2.3.2. Trang Tổng quan hệ thống
 
 1. Trên thanh menu bên trái, chọn mục **Tổng quan**.
-2. Màn hình hiển thị nhanh các chỉ số quan trọng của dòng họ: số lượng thành viên, người tiêu biểu, câu chuyện gia đình, thư viện ảnh, cùng khối **Cây gia phả** thu nhỏ, **Thành viên mới thêm** và **Sự kiện & ngày giỗ sắp tới**.
+2. Màn hình hiển thị nhanh bốn chỉ số: **Sự kiện sắp tới**, **Thông báo chưa đọc**, **Bài đăng mới** và **Câu chuyện**, cùng khối **Tra cứu cách xưng hô**, khối **Cây gia phả** thu nhỏ, **Thành viên mới thêm** và **Sự kiện & ngày giỗ sắp tới**.
 
 ![Màn hình Tổng quan hệ thống](images/08_tong_quan.png)
 
@@ -108,17 +120,17 @@
 
 1. Trên thanh menu bên trái, chọn mục **Thống kê**.
 2. Hệ thống trực quan hóa dữ liệu dòng họ thông qua các thẻ số liệu và biểu đồ:
-   * **Tổng thành viên, Nam, Nữ, Số thế hệ**.
-   * **Thành viên theo thế hệ** và **Thành viên theo độ tuổi** (biểu đồ cột).
-   * **Cơ cấu giới tính** và **Nghề nghiệp** (biểu đồ phân bổ).
+   * Thẻ số liệu: **Tổng thành viên**, **Số đời**, **Bài đăng tuần gần nhất**, **Sự kiện sắp tới**.
+   * Thẻ **Thành viên**: **Thành viên theo thế hệ** và **Thành viên theo độ tuổi** (biểu đồ cột), **Nghề nghiệp**, **Nơi ở** và **Cơ cấu giới tính**. Thẻ **Hoạt động**: **Bài đăng theo tuần** (8 tuần gần nhất) và **Sự kiện sắp tới**.
+   * Ô **Chi họ** ở góc trên lọc theo chi; nút **Xuất CSV thành viên** tải danh sách về máy.
 
 ![Màn hình Thống kê nhân khẩu dòng họ](images/08_thong_ke.png)
 
 #### 2.3.4. Xuất báo cáo gia phả
 
 1. Trên thanh menu bên trái, chọn mục **Báo cáo**.
-2. Chọn **gia đình**, **chi họ** và **khoảng thời gian** cần báo cáo. Mục **Thống kê** và **Báo cáo** chỉ hiện với Trưởng chi, Trưởng họ và Quản trị hệ thống.
-3. Bấm **Tải PDF** để xuất tệp báo cáo hoàn chỉnh và xem trực tiếp trên khung **Xem trước báo cáo** ngay bên dưới.
+2. Chọn nhanh khoảng thời gian (**7 ngày**, **30 ngày**, **90 ngày**, **Năm nay**) hoặc nhập **Từ ngày**, **Đến ngày**; chọn **Chi họ** và **Loại báo cáo** (Gia phả, Hoạt động cộng đồng, Sự kiện). Mục **Thống kê** và **Báo cáo** chỉ hiện với Trưởng chi, Trưởng họ và Quản trị hệ thống.
+3. Bấm **Xem trước PDF** để xem báo cáo ngay trong khung **Xem trước báo cáo**, rồi bấm **Tải PDF** để tải tệp về máy.
 
 ![Màn hình Xuất và xem trước Báo cáo](images/09_bao_cao.png)
 

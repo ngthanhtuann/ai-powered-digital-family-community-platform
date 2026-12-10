@@ -28,19 +28,22 @@ public final class AdminDtos {
     public enum ReviewAction { HIDE_CONTENT, DISMISS, RESTORE_CONTENT }
 
     /** Schema AdminUserStatusRequest: lockReason bắt buộc khi LOCKED (kiểm ở service). */
-    public record UserStatusRequest(@NotNull UserStatus status, @Size(max = 255) String lockReason) {
+    public record UserStatusRequest(@NotNull(message = "Thiếu trạng thái tài khoản") UserStatus status,
+                                    @Size(max = 255, message = "Lý do khóa tối đa 255 ký tự") String lockReason) {
     }
 
     /** Schema AdminUserRolesRequest: ghi đè, luôn có MEMBER (kiểm ở service). */
-    public record UserRolesRequest(@NotEmpty List<@NotNull GlobalRole> roles) {
+    public record UserRolesRequest(@NotEmpty(message = "Phải chọn ít nhất một vai trò")
+                                   List<@NotNull(message = "Vai trò không hợp lệ") GlobalRole> roles) {
     }
 
     /** Schema AdminMembershipRequest (BR-AUTH-14). */
-    public record MembershipRequest(@NotNull UUID familyId, UUID branchId, @NotNull MemberRole role) {
+    public record MembershipRequest(@NotNull(message = "Thiếu gia đình") UUID familyId, UUID branchId,
+                                    @NotNull(message = "Thiếu vai trò trong gia đình") MemberRole role) {
     }
 
     /** Schema FamilyAccountRoleRequest (UC-AUTH-14). */
-    public record FamilyAccountRoleRequest(@NotNull MemberRole role, UUID branchId) {
+    public record FamilyAccountRoleRequest(@NotNull(message = "Thiếu vai trò trong gia đình") MemberRole role, UUID branchId) {
     }
 
     /** Schema FamilyAccount: không có email, số điện thoại (BR-AUTH-22). */
@@ -59,7 +62,7 @@ public final class AdminDtos {
     }
 
     /** Schema ContentReportReviewRequest. */
-    public record ReviewRequest(@NotNull ReviewAction action) {
+    public record ReviewRequest(@NotNull(message = "Thiếu cách xử lý báo cáo") ReviewAction action) {
     }
 
     /** Schema AdminUser. Không chứa mật khẩu hay token. */

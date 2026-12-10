@@ -9,12 +9,11 @@ export default function NewFamilyStoryPage() {
   const error = (access.membership.error as Error | undefined)?.message;
   return (
     <HeritagePage>
-      <HeritageHeader />
+      <HeritageHeader title="Viết câu chuyện gia đình" />
       <div className="mt-6">
         <AccessState loading={access.membership.isLoading || access.profile.isLoading} error={error} />
         {access.isReady ? (
           <>
-            <h2 className="mt-5 text-section-title">Viết câu chuyện gia đình</h2>
             <StoryForm />
           </>
         ) : null}

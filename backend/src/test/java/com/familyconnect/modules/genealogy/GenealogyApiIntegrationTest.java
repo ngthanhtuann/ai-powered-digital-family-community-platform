@@ -166,6 +166,24 @@ class GenealogyApiIntegrationTest {
         call(get("/api/v1/families/" + b[1]), admin, null).andExpect(status().isNotFound());
     }
 
+    @Test
+    void listPersonsFiltersByDeceasedStatus() throws Exception {
+        Object[] o = owner();
+        String token = (String) o[0];
+        UUID familyId = (UUID) o[1];
+        call(post("/api/v1/families/" + familyId + "/persons"), token, person("Người còn sống", LocalDate.of(1970, 1, 1)))
+                .andExpect(status().isCreated());
+        Map<String, Object> dead = person("Người đã mất", LocalDate.of(1920, 1, 1));
+        dead.put("isDeceased", true);
+        call(post("/api/v1/families/" + familyId + "/persons"), token, dead).andExpect(status().isCreated());
+
+        call(get("/api/v1/families/" + familyId + "/persons?isDeceased=true"), token, null)
+                .andExpect(jsonPath("$.meta.total").value(1)).andExpect(jsonPath("$.data[0].fullName").value("Người đã mất"));
+        call(get("/api/v1/families/" + familyId + "/persons?isDeceased=false"), token, null)
+                .andExpect(jsonPath("$.meta.total").value(1)).andExpect(jsonPath("$.data[0].fullName").value("Người còn sống"));
+        call(get("/api/v1/families/" + familyId + "/persons"), token, null).andExpect(jsonPath("$.meta.total").value(2));
+    }
+
     // ---- UC-GEN-02 ----
 
     @Test
