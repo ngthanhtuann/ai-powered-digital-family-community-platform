@@ -26,13 +26,16 @@ import {
   memberRoleLabel,
   type AdminUser,
   type BackupFile,
+  type ContentReport,
   type ContentType,
   type GlobalRole,
   type MemberRole,
   type ReportStatus,
+  type ReviewAction,
   type SystemConfig,
   type UserStatus,
 } from '../services/admin';
+import { moderationApi } from '../services/community';
 import { genealogyManageApi } from '../services/genealogy';
 import { useFamilyScope } from '../session/FamilyScope';
 import { colors, text } from '../theme';
@@ -370,159 +373,208 @@ export function AdminAssignScreen({
 
 // ---------------------------------------------------------------- Kiểm duyệt nội dung
 
-export function AdminModerationScreen() {
+type QueueReport = Omit<ContentReport, 'familyName'> & { familyName?: string | null };
+type QueueQuery = { status: ReportStatus; targetType?: ContentType; page: number };
+
+/** UC-AUTH-09: hàng đợi báo cáo dùng chung cho quản trị hệ thống và trưởng họ, trưởng chi (như ModerationQueue web). */
+function ModerationQueue({
+  queryKey,
+  intro,
+  list: listReports,
+  review: reviewReport,
+  showFamily,
+}: {
+  queryKey: string;
+  intro: string;
+  list: (params: QueueQuery) => Promise<{ items: QueueReport[]; meta: { total: number } }>;
+  review: (id: string, action: ReviewAction) => Promise<unknown>;
+  showFamily: boolean;
+}) {
   const cache = useQueryClient();
   const [status, setStatus] = useState<ReportStatus>('PENDING');
   const [targetType, setTargetType] = useState<ContentType | ''>('');
   const [page, setPage] = useState(0);
   const list = useQuery({
-    queryKey: ['admin-reports', status, targetType, page],
-    queryFn: () => adminApi.reports({ status, targetType: targetType || undefined, page }),
+    queryKey: [queryKey, status, targetType, page],
+    queryFn: () => listReports({ status, targetType: targetType || undefined, page }),
   });
   const review = useMutation({
-    mutationFn: ({
-      id,
-      action,
-    }: {
-      id: string;
-      action: 'HIDE_CONTENT' | 'DISMISS' | 'RESTORE_CONTENT';
-    }) => adminApi.review(id, action),
-    onSuccess: () => cache.invalidateQueries({ queryKey: ['admin-reports'] }),
+    mutationFn: ({ id, action }: { id: string; action: ReviewAction }) => reviewReport(id, action),
+    onSuccess: () => cache.invalidateQueries({ queryKey: [queryKey] }),
   });
   return (
-    <AdminOnly>
-      <Screen>
-        <Text style={[text.body, { color: colors.textSecondary }]}>
-          Xử lý báo cáo vi phạm bài đăng, bình luận.
-        </Text>
-        <Select
-          label="Trạng thái báo cáo"
-          value={status}
-          onChange={(v) => {
-            setPage(0);
-            setStatus(v);
-          }}
-          options={(Object.keys(REPORT_STATUS) as ReportStatus[]).map((s) => ({
-            value: s,
-            label: REPORT_STATUS[s],
-          }))}
+    <Screen>
+      <Text style={[text.body, { color: colors.textSecondary }]}>{intro}</Text>
+      <Select
+        label="Trạng thái báo cáo"
+        value={status}
+        onChange={(v) => {
+          setPage(0);
+          setStatus(v);
+        }}
+        options={(Object.keys(REPORT_STATUS) as ReportStatus[]).map((s) => ({
+          value: s,
+          label: REPORT_STATUS[s],
+        }))}
+      />
+      <Select
+        label="Loại nội dung"
+        value={targetType}
+        onChange={(v) => {
+          setPage(0);
+          setTargetType(v);
+        }}
+        options={[
+          { value: '' as const, label: 'Tất cả' },
+          ...(Object.keys(TYPE_LABEL) as ContentType[]).map((t) => ({
+            value: t,
+            label: TYPE_LABEL[t],
+          })),
+        ]}
+      />
+      {list.isPending ? <Loading label="Đang tải báo cáo..." /> : null}
+      <ErrorText error={list.error ?? review.error} />
+      {list.isSuccess && list.data.items.length === 0 ? (
+        <EmptyPanel
+          message={
+            status === 'PENDING'
+              ? 'Không có báo cáo nào chờ xử lý.'
+              : 'Chưa có báo cáo ở trạng thái này.'
+          }
         />
-        <Select
-          label="Loại nội dung"
-          value={targetType}
-          onChange={(v) => {
-            setPage(0);
-            setTargetType(v);
-          }}
-          options={[
-            { value: '' as const, label: 'Tất cả' },
-            ...(Object.keys(TYPE_LABEL) as ContentType[]).map((t) => ({
-              value: t,
-              label: TYPE_LABEL[t],
-            })),
-          ]}
-        />
-        {list.isPending ? <Loading label="Đang tải báo cáo..." /> : null}
-        <ErrorText error={list.error ?? review.error} />
-        {list.isSuccess && list.data.items.length === 0 ? (
-          <EmptyPanel
-            message={
-              status === 'PENDING'
-                ? 'Không có báo cáo nào chờ xử lý.'
-                : 'Chưa có báo cáo ở trạng thái này.'
-            }
-          />
-        ) : null}
-        {list.data?.items.map((r) => (
-          <Card key={r.id}>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
-              <Pill label={TYPE_LABEL[r.targetType]} />
-              <Text style={[text.caption, { color: colors.textSecondary }]}>
-                {REPORT_STATUS[r.status]}
-              </Text>
-              <Text
-                style={[
-                  text.caption,
-                  { color: r.reportCount > 1 ? colors.error : colors.textSecondary },
-                ]}
-              >
-                · {r.reportCount} lượt báo cáo
-              </Text>
-            </View>
+      ) : null}
+      {list.data?.items.map((r) => (
+        <Card key={r.id}>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
+            <Pill label={TYPE_LABEL[r.targetType]} />
             <Text style={[text.caption, { color: colors.textSecondary }]}>
-              Báo cáo đầu lúc {whenText(r.createdAt)} · Người đăng:{' '}
-              {r.contentOwnerName ?? 'Tài khoản đã xóa'} · Dòng họ:{' '}
-              {r.familyName ?? 'Không xác định'}
+              {REPORT_STATUS[r.status]}
             </Text>
             <Text
               style={[
-                text.body,
-                {
-                  color: colors.textPrimary,
-                  borderLeftWidth: 4,
-                  borderColor: colors.secondary,
-                  paddingLeft: 12,
-                },
+                text.caption,
+                { color: r.reportCount > 1 ? colors.error : colors.textSecondary },
               ]}
             >
-              {r.contentSnippet || '(Không có nội dung văn bản)'}
+              · {r.reportCount} lượt báo cáo
             </Text>
-            <Text style={[text.body, { color: colors.textPrimary }]}>
-              <Text style={{ fontWeight: '600' }}>
-                Lý do{r.reportCount > 1 ? ' (báo cáo đầu tiên)' : ''}:{' '}
-              </Text>
-              {r.reason}
+          </View>
+          <Text style={[text.caption, { color: colors.textSecondary }]}>
+            Báo cáo đầu lúc {whenText(r.createdAt)} · Người đăng:{' '}
+            {r.contentOwnerName ?? 'Tài khoản đã xóa'}
+            {showFamily ? ` · Dòng họ: ${r.familyName ?? 'Không xác định'}` : ''}
+          </Text>
+          <Text
+            style={[
+              text.body,
+              {
+                color: colors.textPrimary,
+                borderLeftWidth: 4,
+                borderColor: colors.secondary,
+                paddingLeft: 12,
+              },
+            ]}
+          >
+            {r.contentSnippet || '(Không có nội dung văn bản)'}
+          </Text>
+          <Text style={[text.body, { color: colors.textPrimary }]}>
+            <Text style={{ fontWeight: '600' }}>
+              Lý do{r.reportCount > 1 ? ' (báo cáo đầu tiên)' : ''}:{' '}
             </Text>
-            {r.status === 'HIDDEN' ? (
+            {r.reason}
+          </Text>
+          {r.status === 'HIDDEN' ? (
+            <Button
+              title="Khôi phục"
+              variant="secondary"
+              loading={review.isPending && review.variables?.id === r.id}
+              onPress={() =>
+                confirmAction('Khôi phục', 'Khôi phục nội dung này lên bảng tin?', () =>
+                  review.mutate({ id: r.id, action: 'RESTORE_CONTENT' }),
+                )
+              }
+            />
+          ) : null}
+          {r.status === 'PENDING' ? (
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
               <Button
-                title="Khôi phục"
-                variant="secondary"
-                loading={review.isPending && review.variables?.id === r.id}
+                title="Ẩn nội dung"
+                variant="danger"
+                loading={
+                  review.isPending &&
+                  review.variables?.id === r.id &&
+                  review.variables.action === 'HIDE_CONTENT'
+                }
                 onPress={() =>
-                  confirmAction('Khôi phục', 'Khôi phục nội dung này lên bảng tin?', () =>
-                    review.mutate({ id: r.id, action: 'RESTORE_CONTENT' }),
+                  confirmAction('Ẩn nội dung', 'Ẩn nội dung này khỏi bảng tin?', () =>
+                    review.mutate({ id: r.id, action: 'HIDE_CONTENT' }),
                   )
                 }
               />
-            ) : null}
-            {r.status === 'PENDING' ? (
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-                <Button
-                  title="Ẩn nội dung"
-                  variant="danger"
-                  loading={
-                    review.isPending &&
-                    review.variables?.id === r.id &&
-                    review.variables.action === 'HIDE_CONTENT'
-                  }
-                  onPress={() =>
-                    confirmAction('Ẩn nội dung', 'Ẩn nội dung này khỏi bảng tin?', () =>
-                      review.mutate({ id: r.id, action: 'HIDE_CONTENT' }),
-                    )
-                  }
-                />
-                <Button
-                  title="Bỏ qua"
-                  variant="secondary"
-                  loading={
-                    review.isPending &&
-                    review.variables?.id === r.id &&
-                    review.variables.action === 'DISMISS'
-                  }
-                  onPress={() => review.mutate({ id: r.id, action: 'DISMISS' })}
-                />
-              </View>
-            ) : null}
-          </Card>
-        ))}
-        <Pager
-          page={page}
-          total={list.data?.meta.total ?? 0}
-          pageSize={PAGE_SIZE}
-          onChange={setPage}
+              <Button
+                title="Bỏ qua"
+                variant="secondary"
+                loading={
+                  review.isPending &&
+                  review.variables?.id === r.id &&
+                  review.variables.action === 'DISMISS'
+                }
+                onPress={() => review.mutate({ id: r.id, action: 'DISMISS' })}
+              />
+            </View>
+          ) : null}
+        </Card>
+      ))}
+      <Pager
+        page={page}
+        total={list.data?.meta.total ?? 0}
+        pageSize={PAGE_SIZE}
+        onChange={setPage}
+      />
+    </Screen>
+  );
+}
+
+export function AdminModerationScreen() {
+  return (
+    <AdminOnly>
+      <ModerationQueue
+        queryKey="admin-reports"
+        intro="Xử lý báo cáo vi phạm của mọi dòng họ."
+        list={adminApi.reports}
+        review={adminApi.review}
+        showFamily
+      />
+    </AdminOnly>
+  );
+}
+
+/** UC-AUTH-09 luồng 2c, 2d: trưởng họ xử lý báo cáo cả dòng họ, trưởng chi báo cáo của chi mình và chi con. */
+export function FamilyModerationScreen() {
+  const scope = useFamilyScope();
+  if (!scope.isAdmin || scope.isSystemAdmin) {
+    return (
+      <Screen>
+        <Notice
+          variant="error"
+          title="PERM_001"
+          message={
+            scope.isSystemAdmin
+              ? 'Quản trị hệ thống kiểm duyệt ở nhóm Quản trị hệ thống, mục Kiểm duyệt.'
+              : 'Chỉ trưởng họ và trưởng chi mới xử lý được báo cáo vi phạm.'
+          }
         />
       </Screen>
-    </AdminOnly>
+    );
+  }
+  return (
+    <ModerationQueue
+      queryKey="family-reports"
+      intro="Xem báo cáo vi phạm của nội dung bạn quản lý: ẩn nội dung, bỏ qua báo cáo hoặc khôi phục nội dung đã ẩn nhầm. Nội dung do quản trị hệ thống ẩn chỉ quản trị hệ thống khôi phục được."
+      list={moderationApi.reports}
+      review={moderationApi.review}
+      showFamily={false}
+    />
   );
 }
 

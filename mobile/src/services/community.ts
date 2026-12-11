@@ -153,3 +153,20 @@ export const announcementsApi = {
     api.patch<Announcement>(`/announcements/${encodeURIComponent(id)}`, body),
   remove: (id: string) => api.delete(`/announcements/${encodeURIComponent(id)}`),
 };
+
+export type ModerationReport = Schemas['ModerationReport'];
+export type ModerationAction = Schemas['ContentReportReviewRequest']['action'];
+
+/** UC-AUTH-09 luồng 2c, 2d: trưởng họ, trưởng chi xử lý báo cáo trong phạm vi mình (giống moderationApi của web). */
+export const moderationApi = {
+  reports: (params: {
+    status: Schemas['ReportStatus'];
+    targetType?: Schemas['ContentType'];
+    page: number;
+  }) =>
+    api.list<ModerationReport>('/content-reports', { ...params, size: 20, sort: 'createdAt,desc' }),
+  review: (id: string, action: ModerationAction) =>
+    api.patch<ModerationReport>(`/content-reports/${encodeURIComponent(id)}`, {
+      action,
+    } satisfies Schemas['ContentReportReviewRequest']),
+};

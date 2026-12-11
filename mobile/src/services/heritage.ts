@@ -105,6 +105,8 @@ export const heritageManageApi = {
     api.patch<OutstandingMember>(`/heritage/outstanding-members/${encodeURIComponent(id)}`, body),
   deleteOutstandingMember: (id: string) =>
     api.delete(`/heritage/outstanding-members/${encodeURIComponent(id)}`),
+  /** BR-COM-10: người tải lên, trưởng chi, quản trị xóa; ảnh đang gắn tài liệu lịch sử trả 409 CONFLICT_001. */
+  deletePhoto: (mediaId: string) => api.delete(`/media/${encodeURIComponent(mediaId)}`),
   /** Ảnh hoặc PDF cho di sản (ownerType HERITAGE, ownerId là gia đình). */
   upload: (
     file: { uri: string; name: string; mimeType: string },

@@ -39,7 +39,14 @@ export type RootStackParamList = {
   PersonPicker: { title: string; target: PersonPickTarget };
   /** Di sản (SCRUM-92): đọc câu chuyện; xem ảnh hoặc tài liệu phóng to (`document` để báo khi là PDF). */
   StoryDetail: { storyId: string };
-  PhotoViewer: { mediaId: string; title: string; document?: boolean; documentId?: string };
+  PhotoViewer: {
+    mediaId: string;
+    title: string;
+    document?: boolean;
+    documentId?: string;
+    /** Cả album đang xem để lướt ‹ ›, trình chiếu (thư viện ảnh dòng họ). */
+    gallery?: { mediaId: string; title: string }[];
+  };
   // Quản lý gia phả (như các hộp thoại của web: RelationModal, PersonFormModal, DeathReportBox, PersonPanel).
   RelativeForm: {
     personId: string;
@@ -80,7 +87,8 @@ export type AppDrawerParamList = {
   Relationship: { a?: PersonPick; b?: PersonPick; clearB?: boolean } | undefined;
   Directory: undefined;
   Heritage: undefined;
-  AiChat: undefined;
+  /** q: câu hỏi điền sẵn khi mở từ hồ sơ ("Hỏi trợ lý AI về người này"), người dùng tự gửi. */
+  AiChat: { q?: string } | undefined;
   AiSearch: undefined;
   AiSourceDetail: {
     sourceType: import('../services/ai').AiSourceType;
@@ -96,6 +104,7 @@ export type AppDrawerParamList = {
   OutstandingMembers: undefined;
   JoinRequests: undefined;
   FamilyRoles: undefined;
+  FamilyModeration: undefined;
   Dashboard: undefined;
   Reports: undefined;
   AdminUsers: undefined;

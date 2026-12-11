@@ -114,8 +114,19 @@ const enc = encodeURIComponent;
 
 /** Quản lý gia phả như web (UC-GEN-02 đến 05, BR-GEN-21 đến 30); quyền do server kiểm (BR-GEN-14). */
 export const genealogyManageApi = {
-  persons: (familyId: string, params: { q?: string; page: number; size: number; sort?: string }) =>
-    api.list<Person>(`/families/${enc(familyId)}/persons`, params),
+  persons: (
+    familyId: string,
+    params: {
+      q?: string;
+      branchId?: string;
+      isDeceased?: boolean;
+      page: number;
+      size: number;
+      sort?: string;
+    },
+  ) => api.list<Person>(`/families/${enc(familyId)}/persons`, params),
+  /** UC-GEN-03: xóa mềm; còn quan hệ cha mẹ, con hoặc hôn nhân thì backend trả GEN_004 (BR-GEN-09). */
+  deletePerson: (personId: string) => api.delete(`/persons/${enc(personId)}`),
   createPerson: (familyId: string, input: PersonInput) =>
     api.post<Person>(`/families/${enc(familyId)}/persons`, input),
   /** BR-GEN-21: người quản lý báo mất hoặc khôi phục khi báo nhầm. */
@@ -162,6 +173,14 @@ export const genealogyManageApi = {
     api.put<BranchHead>(`/branches/${enc(branchId)}/head`, { personId }),
   /** UC-GEN-01: người chưa thuộc gia đình tự lập gia đình, trở thành trưởng họ (BR-AUTH-12). */
   createFamily: (input: FamilyInput) => api.post<Family>('/families', input),
+  family: (familyId: string) => api.get<Family>(`/families/${enc(familyId)}`),
+  /** UC-GEN-01: trưởng họ, quản trị sửa tên và mô tả dòng họ. */
+  updateFamily: (familyId: string, input: FamilyInput) =>
+    api.put<Family>(`/families/${enc(familyId)}`, input),
+  /** Chỉ quản trị; dòng họ còn người trong gia phả thì backend từ chối (BR-GEN-09). */
+  deleteFamily: (familyId: string) => api.delete(`/families/${enc(familyId)}`),
+  /** BR-GEN-09: chỉ xóa được chi không còn thành viên và không còn chi con. */
+  deleteBranch: (branchId: string) => api.delete(`/branches/${enc(branchId)}`),
 };
 
 /** Năm sinh để hiển thị và so tuổi cha mẹ – con (BR-GEN-04). */
