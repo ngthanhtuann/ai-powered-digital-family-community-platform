@@ -4,14 +4,13 @@ import {
   createDrawerNavigator,
   DrawerContentScrollView,
   DrawerItem,
-  DrawerItemList,
   type DrawerContentComponentProps,
   type DrawerNavigationProp,
 } from '@react-navigation/drawer';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigation } from '@react-navigation/native';
-import type { ComponentType } from 'react';
+import { useState, type ComponentType } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { ChangePasswordScreen } from '../screens/ChangePasswordScreen';
 import { DirectoryScreen } from '../screens/DirectoryScreen';
@@ -37,7 +36,10 @@ import {
   AdminConfigScreen,
   AdminModerationScreen,
   AdminUsersScreen,
+  FamilyModerationScreen,
 } from '../screens/AdminScreens';
+import { joinRequestsApi } from '../services/admin';
+import { moderationApi } from '../services/community';
 import { colors, text } from '../theme';
 import type { AppDrawerParamList, RootStackParamList } from './types';
 
@@ -123,18 +125,157 @@ const ProfileWithFab = withAssistantFab(ProfileScreen);
 const ChangePasswordWithFab = withAssistantFab(ChangePasswordScreen);
 const RelationshipWithFab = withAssistantFab(RelationshipScreen);
 
-function DrawerContent(props: DrawerContentComponentProps) {
-  const { session, signOut } = useSession();
-  const familyName = session.status === 'signedIn' ? session.membership.familyName : null;
+type RouteName = keyof AppDrawerParamList;
+
+/** Nhóm menu theo nav.ts của web (design-system.md mục 5.2); Quản lý, Quản trị hệ thống thu/mở được. */
+const SECTIONS: { heading?: string; collapsible?: boolean; routes: RouteName[] }[] = [
+  { routes: ['Home', 'AiChat', 'AiSearch'] },
+  { heading: 'Gia phả', routes: ['Members', 'FamilyTree', 'Relationship'] },
+  { heading: 'Cộng đồng', routes: ['Feed', 'Events', 'Announcements', 'Directory'] },
+  { heading: 'Di sản', routes: ['Heritage', 'OutstandingMembers'] },
+  {
+    heading: 'Quản lý',
+    collapsible: true,
+    routes: ['JoinRequests', 'FamilyRoles', 'FamilyModeration', 'Dashboard', 'Reports'],
+  },
+  {
+    heading: 'Quản trị hệ thống',
+    collapsible: true,
+    routes: ['AdminUsers', 'AdminModeration', 'AdminAudit', 'AdminBackup', 'AdminConfig'],
+  },
+  { heading: 'Tài khoản', routes: ['Profile', 'ChangePassword'] },
+];
+
+/** Số yêu cầu tham gia và báo cáo đang chờ cho trưởng họ, trưởng chi (như usePendingCounts của web). */
+function usePendingCounts(enabled: boolean): Partial<Record<RouteName, number>> {
+  // Khóa bắt đầu bằng khóa của màn duyệt để duyệt xong thì số tự cập nhật.
+  const join = useQuery({
+    queryKey: ['join-requests', 'nav-count'],
+    enabled,
+    staleTime: 60_000,
+    queryFn: () => joinRequestsApi.list({ status: 'PENDING', page: 0 }),
+  });
+  const reports = useQuery({
+    queryKey: ['family-reports', 'nav-count'],
+    enabled,
+    staleTime: 60_000,
+    queryFn: () => moderationApi.reports({ status: 'PENDING', page: 0 }),
+  });
+  return {
+    JoinRequests: join.data?.meta.total ?? 0,
+    FamilyModeration: reports.data?.meta.total ?? 0,
+  };
+}
+
+function CountBadge({ count }: { count: number }) {
+  if (count <= 0) return null;
   return (
-    <DrawerContentScrollView {...props} style={{ backgroundColor: colors.primary }}>
+    <View
+      style={{
+        backgroundColor: colors.error,
+        borderRadius: 10,
+        minWidth: 20,
+        height: 20,
+        paddingHorizontal: 5,
+        alignItems: 'center',
+        justifyContent: 'center',
+      }}
+    >
+      <Text style={{ color: colors.surface, fontSize: 11, fontWeight: '700' }}>
+        {count > 99 ? '99+' : count}
+      </Text>
+    </View>
+  );
+}
+
+function DrawerContent({ state, descriptors, navigation }: DrawerContentComponentProps) {
+  const { session, signOut } = useSession();
+  const scope = useFamilyScope();
+  const familyName = session.status === 'signedIn' ? session.membership.familyName : null;
+  const pending = usePendingCounts(scope.isAdmin && !scope.isSystemAdmin);
+  const [closed, setClosed] = useState<Record<string, boolean>>({});
+  const indexOf = new Map(state.routes.map((r, i) => [r.name as RouteName, i]));
+  return (
+    <DrawerContentScrollView style={{ backgroundColor: colors.primary }}>
       <View style={{ paddingHorizontal: 16, paddingVertical: 12, gap: 2 }}>
         <Text style={[text.sectionTitle, { color: colors.creamOnDark }]}>FamilyConnect</Text>
         {familyName ? (
           <Text style={[text.caption, { color: colors.creamOnDark }]}>{familyName}</Text>
         ) : null}
       </View>
-      <DrawerItemList {...props} />
+      {SECTIONS.map((section, sectionIndex) => {
+        const routes = section.routes.filter((name) => indexOf.has(name));
+        if (routes.length === 0) return null;
+        const key = section.heading ?? `top-${sectionIndex}`;
+        const open = !closed[key];
+        const heading = section.heading ? (
+          <Text
+            style={[
+              text.caption,
+              { color: colors.creamOnDark, opacity: 0.7, fontWeight: '600', letterSpacing: 0.5 },
+            ]}
+          >
+            {section.heading.toUpperCase()}
+          </Text>
+        ) : null;
+        return (
+          <View key={key} style={{ marginTop: section.heading ? 12 : 0 }}>
+            {section.collapsible ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityState={{ expanded: open }}
+                accessibilityLabel={`${section.heading}, ${open ? 'thu gọn' : 'mở rộng'}`}
+                onPress={() => setClosed((c) => ({ ...c, [key]: open }))}
+                style={{
+                  minHeight: 44,
+                  paddingHorizontal: 18,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                }}
+              >
+                {heading}
+                <Text style={{ color: colors.creamOnDark, opacity: 0.7 }}>{open ? '▴' : '▾'}</Text>
+              </Pressable>
+            ) : heading ? (
+              <View style={{ paddingHorizontal: 18, paddingBottom: 4 }}>{heading}</View>
+            ) : null}
+            {open
+              ? routes.map((name) => {
+                  const index = indexOf.get(name)!;
+                  const route = state.routes[index];
+                  const { options } = descriptors[route.key];
+                  const label =
+                    typeof options.drawerLabel === 'string'
+                      ? options.drawerLabel
+                      : (options.title ?? route.name);
+                  const focused = state.index === index;
+                  return (
+                    <DrawerItem
+                      key={route.key}
+                      label={({ color }) => (
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                          <Text style={[text.label, { color, flexShrink: 1 }]} numberOfLines={1}>
+                            {label}
+                          </Text>
+                          <CountBadge count={pending[name] ?? 0} />
+                        </View>
+                      )}
+                      accessibilityLabel={
+                        pending[name] ? `${label}, ${pending[name]} việc đang chờ` : label
+                      }
+                      focused={focused}
+                      activeBackgroundColor={colors.secondary}
+                      activeTintColor={colors.textPrimary}
+                      inactiveTintColor={colors.creamOnDark}
+                      onPress={() => navigation.navigate(route.name)}
+                    />
+                  );
+                })
+              : null}
+          </View>
+        );
+      })}
       <DrawerItem
         label="Đăng xuất"
         labelStyle={{ color: colors.creamOnDark }}
@@ -170,7 +311,11 @@ export function AppDrawer() {
       <Drawer.Screen name="Home" component={HomeWithFab} options={{ title: 'Tổng quan' }} />
       {/* Bảng tin, Sự kiện là danh sách cuộn: không gắn nút nổi Trợ lý AI để khỏi che bài cuối; mở AI từ menu. */}
       <Drawer.Screen name="Feed" component={FeedScreen} options={{ title: 'Bảng tin' }} />
-      <Drawer.Screen name="Events" component={EventsScreen} options={{ title: 'Sự kiện' }} />
+      <Drawer.Screen
+        name="Events"
+        component={EventsScreen}
+        options={{ title: 'Sự kiện & Giỗ chạp' }}
+      />
       <Drawer.Screen
         name="Announcements"
         component={AnnouncementsScreen}
@@ -209,7 +354,7 @@ export function AppDrawer() {
           <Drawer.Screen
             name="JoinRequests"
             component={JoinRequestsScreen}
-            options={{ title: 'Duyệt yêu cầu tham gia' }}
+            options={{ title: 'Duyệt yêu cầu tham gia', drawerLabel: 'Duyệt tham gia' }}
           />
           <Drawer.Screen
             name="Dashboard"
@@ -223,7 +368,15 @@ export function AppDrawer() {
         <Drawer.Screen
           name="FamilyRoles"
           component={FamilyRolesScreen}
-          options={{ title: 'Phân công trưởng chi' }}
+          options={{ title: 'Phân công trưởng chi', drawerLabel: 'Trưởng chi' }}
+        />
+      ) : null}
+      {/* Trưởng họ, trưởng chi kiểm duyệt nội dung trong phạm vi mình; quản trị hệ thống dùng mục ở nhóm Quản trị. */}
+      {scope.isAdmin && !scope.isSystemAdmin ? (
+        <Drawer.Screen
+          name="FamilyModeration"
+          component={FamilyModerationScreen}
+          options={{ title: 'Kiểm duyệt nội dung', drawerLabel: 'Kiểm duyệt' }}
         />
       ) : null}
       {/* Nhóm Quản trị hệ thống: chỉ SYSTEM_ADMIN. */}
@@ -237,7 +390,7 @@ export function AppDrawer() {
           <Drawer.Screen
             name="AdminModeration"
             component={AdminModerationScreen}
-            options={{ title: 'Kiểm duyệt nội dung' }}
+            options={{ title: 'Kiểm duyệt nội dung', drawerLabel: 'Kiểm duyệt' }}
           />
           <Drawer.Screen
             name="AdminAudit"

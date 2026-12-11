@@ -8,11 +8,13 @@ import { ActivityIndicator, FlatList, Pressable, Text, View } from 'react-native
 import { EmptyPanel, ErrorPanel } from '../components/community-ui';
 import { PersonAvatar, genderColor } from '../components/genealogy-ui';
 import { AdminFamilyPicker } from '../components/AdminFamilyPicker';
+import { Segmented, Select } from '../components/form-ui';
 import { Button, Loading, TextField } from '../components/ui';
 import type { AppDrawerParamList, RootStackParamList } from '../navigation/types';
 import { genealogyApi, genealogyManageApi, lifeSpan } from '../services/genealogy';
 import {
   mergeGraph,
+  personLevels,
   spouseLabels,
   visibleRows,
   type Graph,
@@ -26,6 +28,18 @@ const DEPTH = 3;
 const INDENT = 16;
 /** Thụt lề tối đa để tên vẫn đọc được ở cỡ 360. */
 const MAX_INDENT_LEVEL = 6;
+/** Tên nhóm đời trong chế độ "Theo một người", theo độ lệch so với người ở giữa. */
+const LEVEL_LABEL: Record<number, string> = {
+  [-4]: 'Kỵ',
+  [-3]: 'Cụ',
+  [-2]: 'Ông bà',
+  [-1]: 'Cha mẹ',
+  0: 'Người ở giữa và anh chị em',
+  1: 'Con',
+  2: 'Cháu',
+  3: 'Chắt',
+};
+type ListItem = TreeRow | { heading: string; id: string };
 
 export function FamilyTreeScreen({
   navigation: drawer,
@@ -59,12 +73,24 @@ export function FamilyTreeScreen({
   const [open, setOpen] = useState<{ root?: string; ids: Set<string> }>({ ids: new Set() });
   // Gốc mới từ màn Chọn thành viên hoặc "Xem nhánh từ người này": áp dụng một lần cho mỗi lần chọn (theo `at`).
   const [appliedRootAt, setAppliedRootAt] = useState<number | undefined>();
+  // "Theo một người" (như web): người ở giữa là người vừa tìm/chọn; chưa chọn thì là chính mình, rồi tới người tổ.
+  const [mode, setMode] = useState<'family' | 'person'>('family');
+  const [center, setCenter] = useState<string | null>(null);
+  const [up, setUp] = useState(2);
+  const [down, setDown] = useState(1);
   const rootParam = route.params?.root;
   if (rootParam && rootParam.at !== appliedRootAt) {
     setAppliedRootAt(rootParam.at);
     setRootId(rootParam.id);
+    setCenter(rootParam.id);
     setBranchRoots([]);
   }
+  // Cả cây (cùng khóa với trang cá nhân) chỉ tải khi xem theo một người.
+  const full = useQuery({
+    queryKey: ['tree', familyId, 'full'],
+    queryFn: () => genealogyApi.tree(familyId as string, { depth: 10 }),
+    enabled: Boolean(familyId) && mode === 'person',
+  });
 
   const first = useQuery({
     queryKey: ['tree', familyId, rootId ?? 'default'],
@@ -99,6 +125,17 @@ export function FamilyTreeScreen({
     [branchRoots, branches.loading],
   );
   const branchError = branches.error;
+  const fullGraph = useMemo(() => mergeGraph([full.data]), [full.data]);
+  const centerId =
+    [center, me.data?.id, full.data?.rootId].find((id) => id && fullGraph.nodes.has(id)) ?? '';
+  const items: ListItem[] = useMemo(() => {
+    if (mode === 'family') return rows;
+    if (!centerId) return [];
+    return personLevels(fullGraph, centerId, up, down).flatMap(([offset, ids]) => [
+      { heading: LEVEL_LABEL[offset] ?? `Đời ${offset}`, id: `h${offset}` },
+      ...ids.map((id) => ({ id, level: 0, expandable: false })),
+    ]);
+  }, [mode, rows, centerId, fullGraph, up, down]);
 
   const toggle = useCallback(
     (id: string) => {
@@ -152,6 +189,58 @@ export function FamilyTreeScreen({
         <Button title="Tra cứu xưng hô" onPress={() => drawer.navigate('Relationship')} />
       </View>
       {scope.isSystemAdmin ? <AdminFamilyPicker /> : null}
+      <Segmented
+        label="Cách xem cây"
+        value={mode}
+        onChange={setMode}
+        options={[
+          { value: 'family', label: 'Cả dòng họ' },
+          { value: 'person', label: 'Theo một người' },
+        ]}
+      />
+      {me.data?.id ? (
+        <Button
+          title="⌂ Về vị trí của tôi"
+          variant="secondary"
+          onPress={() => {
+            setCenter(me.data?.id ?? null);
+            setMode('person');
+          }}
+        />
+      ) : null}
+      {mode === 'person' ? (
+        <>
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <View style={{ flex: 1 }}>
+              <Select
+                label="Lên"
+                value={String(up)}
+                onChange={(v) => setUp(Number(v))}
+                options={['1', '2', '3', '4'].map((n) => ({ value: n, label: `${n} đời` }))}
+              />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Select
+                label="Xuống"
+                value={String(down)}
+                onChange={(v) => setDown(Number(v))}
+                options={['0', '1', '2', '3'].map((n) => ({ value: n, label: `${n} đời` }))}
+              />
+            </View>
+          </View>
+          {full.isLoading ? <Loading label="Đang tải cả cây..." /> : null}
+          {full.isError ? <ErrorPanel error={full.error} retry={() => full.refetch()} /> : null}
+          {centerId ? (
+            <Text style={[text.body, { color: colors.textSecondary }]}>
+              Đang xem quanh{' '}
+              <Text style={{ color: colors.textPrimary, fontWeight: '700' }}>
+                {fullGraph.nodes.get(centerId)?.fullName}
+              </Text>
+              . Tìm tên người khác ở ô dưới để xoay cây quanh người đó.
+            </Text>
+          ) : null}
+        </>
+      ) : null}
       <TextField
         label="Tìm người trên cây"
         placeholder="Gõ ít nhất 2 chữ của họ tên"
@@ -193,6 +282,10 @@ export function FamilyTreeScreen({
               accessibilityRole="button"
               onPress={() => {
                 setQ('');
+                if (mode === 'person') {
+                  setCenter(p.id ?? null);
+                  return;
+                }
                 setRootId(p.id ?? undefined);
                 setBranchRoots([]);
               }}
@@ -216,27 +309,37 @@ export function FamilyTreeScreen({
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
-      <FlatList
-        data={rows}
+      <FlatList<ListItem>
+        data={items}
         keyExtractor={(row) => row.id}
         ListHeaderComponent={header}
-        ListEmptyComponent={<EmptyPanel message="Gia đình chưa có thành viên nào trong cây." />}
+        ListEmptyComponent={
+          mode === 'person' && !full.isSuccess ? undefined : (
+            <EmptyPanel message="Gia đình chưa có thành viên nào trong cây." />
+          )
+        }
         contentContainerStyle={{ padding: spacing.page, paddingBottom: 32 }}
         initialNumToRender={30}
         windowSize={11}
-        refreshing={first.isRefetching}
-        onRefresh={() => first.refetch()}
-        renderItem={({ item }) => (
-          <TreeRowItem
-            row={item}
-            graph={graph}
-            expanded={expanded.has(item.id)}
-            loading={loadingBranch.has(item.id)}
-            onToggle={toggle}
-            onOpen={openPerson}
-            isMe={item.id === me.data?.id}
-          />
-        )}
+        refreshing={mode === 'person' ? full.isRefetching : first.isRefetching}
+        onRefresh={() => (mode === 'person' ? full.refetch() : first.refetch())}
+        renderItem={({ item }) =>
+          'heading' in item ? (
+            <Text style={[text.label, { color: colors.textSecondary, marginTop: 16 }]}>
+              {item.heading}
+            </Text>
+          ) : (
+            <TreeRowItem
+              row={item}
+              graph={mode === 'person' ? fullGraph : graph}
+              expanded={expanded.has(item.id)}
+              loading={loadingBranch.has(item.id)}
+              onToggle={toggle}
+              onOpen={openPerson}
+              isMe={item.id === me.data?.id}
+            />
+          )
+        }
       />
     </View>
   );

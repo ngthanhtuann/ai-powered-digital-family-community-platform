@@ -31,7 +31,7 @@ const TABS: { value: Tab; label: string }[] = [
   { value: 'stories', label: 'Câu chuyện' },
   { value: 'photos', label: 'Thư viện ảnh' },
 ];
-const COLUMNS = 3;
+const COLUMNS = 2;
 const GAP = 6;
 
 type Page<T> = { items: T[]; meta: ApiMeta };
@@ -158,25 +158,58 @@ export function HeritageScreen() {
       <View style={{ flex: 1, backgroundColor: colors.background }}>
         <HeritageList
           query={photos}
-          header={header}
+          header={
+            <View style={{ gap: 8 }}>
+              {header}
+              {photos.isSuccess && (photos.data.pages[0]?.meta.total ?? 0) > 0 ? (
+                <Text style={[text.caption, { color: colors.textSecondary }]}>
+                  {photos.data.pages[0].meta.total} ảnh · bấm ảnh để xem lớn
+                </Text>
+              ) : null}
+            </View>
+          }
           columns={COLUMNS}
           keyOf={(p) => p.mediaId}
           empty="Chưa có ảnh nào."
           renderItem={(p) => {
             const caption = p.caption || 'Ảnh dòng họ';
+            const gallery = (photos.data?.pages.flatMap((pg) => pg.items) ?? []).map((x) => ({
+              mediaId: x.mediaId,
+              title: x.caption || 'Ảnh dòng họ',
+            }));
             return (
               <Pressable
                 accessibilityRole="imagebutton"
-                accessibilityLabel={`Phóng to ${caption}`}
+                accessibilityLabel={`Xem ảnh: ${caption}`}
                 onPress={() =>
-                  stack()?.navigate('PhotoViewer', { mediaId: p.mediaId, title: caption })
+                  stack()?.navigate('PhotoViewer', { mediaId: p.mediaId, title: caption, gallery })
                 }
+                style={{ width: tile, height: tile, borderRadius: 8, overflow: 'hidden' }}
               >
                 <AuthImage
                   mediaId={p.mediaId}
                   label={caption}
-                  style={{ width: tile, height: tile, borderRadius: 6 }}
+                  style={{ width: tile, height: tile }}
                 />
+                {/* Chú thích đè ở đáy ảnh như lưới ảnh của web. */}
+                {p.caption ? (
+                  <View
+                    style={{
+                      position: 'absolute',
+                      left: 0,
+                      right: 0,
+                      bottom: 0,
+                      paddingHorizontal: 8,
+                      paddingVertical: 4,
+                      // Nền tối từ colors.primary có độ trong, như lớp phủ của form-ui.
+                      backgroundColor: 'rgba(44,24,16,0.65)',
+                    }}
+                  >
+                    <Text numberOfLines={1} style={[text.caption, { color: colors.creamOnDark }]}>
+                      {p.caption}
+                    </Text>
+                  </View>
+                ) : null}
               </Pressable>
             );
           }}

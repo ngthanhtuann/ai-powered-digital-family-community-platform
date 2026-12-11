@@ -1,15 +1,17 @@
 // Màn chi tiết của Di sản (SCRUM-92): đọc câu chuyện, xem ảnh hoặc tài liệu phóng to. Màn của stack để có nút quay lại.
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { File, Paths } from 'expo-file-system';
-import { useState } from 'react';
-import { ScrollView, Text, useWindowDimensions, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { ErrorPanel } from '../components/community-ui';
 import { AuthImage, formatDate } from '../components/heritage-ui';
+import { confirmAction, ErrorText } from '../components/form-ui';
 import { Button, Card, Loading, Notice, Screen } from '../components/ui';
 import type { RootStackParamList } from '../navigation/types';
-import { API_BASE_URL } from '../services/api';
-import { heritageApi } from '../services/heritage';
+import { API_BASE_URL, ApiError } from '../services/api';
+import { heritageApi, heritageManageApi } from '../services/heritage';
+import { useFamilyScope } from '../session/FamilyScope';
 import { tokenStorage } from '../services/token-storage';
 import { colors, spacing, text } from '../theme';
 import { DocumentManagePanel, StoryManagePanel } from './ContentManageScreens';
@@ -68,10 +70,60 @@ export function PhotoViewerScreen({
   navigation,
   route,
 }: NativeStackScreenProps<RootStackParamList, 'PhotoViewer'>) {
-  const { mediaId, title, document, documentId } = route.params;
+  const { document, documentId, gallery } = route.params;
   const { width, height } = useWindowDimensions();
+  const scope = useFamilyScope();
+  const cache = useQueryClient();
+  // Album: lướt ‹ ›, trình chiếu như hộp xem ảnh của web; ảnh lẻ (tài liệu) thì chỉ có một.
+  const items = gallery ?? [{ mediaId: route.params.mediaId, title: route.params.title }];
+  const [index, setIndex] = useState(() =>
+    Math.max(
+      0,
+      items.findIndex((x) => x.mediaId === route.params.mediaId),
+    ),
+  );
+  const [slideshow, setSlideshow] = useState(false);
+  const { mediaId, title } = items[index] ?? items[0];
+  const navigable = items.length > 1;
   const [failed, setFailed] = useState(false);
   const pdf = useMutation({ mutationFn: () => openPdf(mediaId, title) });
+  useEffect(() => {
+    if (!slideshow || items.length < 2) return;
+    const timer = setInterval(() => setIndex((i) => (i + 1) % items.length), 3500);
+    return () => clearInterval(timer);
+  }, [slideshow, items.length]);
+  const removePhoto = useMutation({
+    mutationFn: () => heritageManageApi.deletePhoto(mediaId),
+    onSuccess: async () => {
+      await cache.invalidateQueries({ queryKey: ['heritage', 'photos'] });
+      navigation.goBack();
+    },
+  });
+  const move = (delta: number) => {
+    setSlideshow(false);
+    removePhoto.reset();
+    setIndex((i) => (i + delta + items.length) % items.length);
+  };
+  const smallButton = (label: string, onPress: () => void, a11y?: string) => (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={a11y ?? label}
+      onPress={onPress}
+      style={{
+        minHeight: 44,
+        minWidth: 44,
+        paddingHorizontal: 12,
+        alignItems: 'center',
+        justifyContent: 'center',
+        borderRadius: 6,
+        borderWidth: 1,
+        borderColor: colors.borderStrong,
+        backgroundColor: colors.surface,
+      }}
+    >
+      <Text style={[text.label, { color: colors.textPrimary }]}>{label}</Text>
+    </Pressable>
+  );
   return (
     <ScrollView
       style={{ flex: 1, backgroundColor: colors.background }}
@@ -80,6 +132,41 @@ export function PhotoViewerScreen({
       minimumZoomScale={1}
     >
       <Text style={[text.sectionTitle, { color: colors.textPrimary }]}>{title}</Text>
+      {gallery ? (
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
+          <Text
+            accessibilityLiveRegion="polite"
+            style={[text.label, { color: colors.textSecondary }]}
+          >
+            {index + 1} / {items.length}
+          </Text>
+          <View style={{ flex: 1 }} />
+          {navigable
+            ? smallButton(slideshow ? 'Tạm dừng' : 'Trình chiếu', () => setSlideshow((v) => !v))
+            : null}
+          {scope.isAdmin
+            ? smallButton('Xóa ảnh', () =>
+                confirmAction(
+                  'Xóa ảnh?',
+                  'Xóa ảnh này khỏi album dòng họ? Ảnh đang gắn với tài liệu lịch sử thì không xóa được.',
+                  () => removePhoto.mutate(),
+                  'Xóa ảnh',
+                ),
+              )
+            : null}
+        </View>
+      ) : null}
+      {removePhoto.isError ? (
+        removePhoto.error instanceof ApiError && removePhoto.error.code === 'CONFLICT_001' ? (
+          <Notice
+            variant="error"
+            title="Không xóa được ảnh"
+            message="Ảnh đang được dùng cho một tài liệu lịch sử, hãy gỡ khỏi tài liệu trước khi xóa."
+          />
+        ) : (
+          <ErrorText error={removePhoto.error} />
+        )
+      ) : null}
       {documentId ? (
         <>
           <AiSummaryPanel sourceType="DOCUMENT" sourceId={documentId} />
@@ -109,6 +196,7 @@ export function PhotoViewerScreen({
       ) : null}
       <View style={failed && document ? { display: 'none' } : undefined}>
         <AuthImage
+          key={mediaId}
           mediaId={mediaId}
           label={title}
           resizeMode="contain"
@@ -116,6 +204,12 @@ export function PhotoViewerScreen({
           style={{ width: width - spacing.page * 2, height: height * 0.7, borderRadius: 6 }}
         />
       </View>
+      {navigable ? (
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+          {smallButton('‹ Ảnh trước', () => move(-1), 'Ảnh trước')}
+          {smallButton('Ảnh sau ›', () => move(1), 'Ảnh sau')}
+        </View>
+      ) : null}
     </ScrollView>
   );
 }

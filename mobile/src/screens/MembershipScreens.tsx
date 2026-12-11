@@ -5,7 +5,7 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useMutation } from '@tanstack/react-query';
 import { useEffect, useState, type ComponentProps } from 'react';
 import { Controller, useForm } from 'react-hook-form';
-import { Text } from 'react-native';
+import { Platform, Text, View } from 'react-native';
 import { z } from 'zod';
 import { applyServerError } from '../components/form-errors';
 import { ErrorText, TextArea, confirmAction } from '../components/form-ui';
@@ -233,6 +233,13 @@ const resetSchema = z
 type ResetValues = z.infer<typeof resetSchema>;
 const RESET_FIELDS = ['email', 'code', 'newPassword'] as const;
 
+// Ba bước đánh số như web: mã 8 ký tự, hết hạn 30 phút, đặt lại xong mọi phiên bị thu hồi (PasswordResetService).
+const RESET_STEPS = [
+  'Gọi hoặc nhắn trưởng họ (hoặc quản trị) xin mã đặt lại.',
+  'Nhập email và mã 8 ký tự nhận được (hết hạn sau 30 phút).',
+  'Đặt mật khẩu mới, mọi thiết bị sẽ phải đăng nhập lại.',
+];
+
 export function ForgotPasswordScreen({
   navigation,
 }: NativeStackScreenProps<RootStackParamList, 'ForgotPassword'>) {
@@ -279,16 +286,51 @@ export function ForgotPasswordScreen({
     <Screen>
       <Card
         title="Quên mật khẩu"
-        description="Nhờ trưởng họ (hoặc quản trị) cấp mã đặt lại mật khẩu, rồi nhập mã cùng mật khẩu mới ở đây. Mã dùng một lần, hết hạn sau 30 phút."
+        description="Hệ thống không gửi email. Làm theo 3 bước dưới đây; mã chỉ dùng được một lần."
       >
+        <View style={{ gap: 8 }}>
+          {RESET_STEPS.map((step, i) => (
+            <View key={step} style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 12 }}>
+              <View
+                accessible={false}
+                style={{
+                  width: 24,
+                  height: 24,
+                  borderRadius: 12,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  backgroundColor: colors.secondary,
+                }}
+              >
+                <Text style={[text.caption, { color: colors.primary, fontWeight: '600' }]}>
+                  {i + 1}
+                </Text>
+              </View>
+              <Text style={[text.body, { color: colors.textPrimary, flex: 1 }]}>
+                {`Bước ${i + 1}: ${step}`}
+              </Text>
+            </View>
+          ))}
+        </View>
         {alert ? <Notice {...alert} /> : null}
         {input('email', 'Email', {
           keyboardType: 'email-address',
           autoCapitalize: 'none',
           autoComplete: 'email',
         })}
-        {input('code', 'Mã đặt lại', { autoCapitalize: 'characters', autoCorrect: false })}
-        {input('newPassword', 'Mật khẩu mới', {
+        {/* Máy chủ tự đổi mã sang chữ hoa; ô hiện chữ hoa, đơn cách, giãn chữ cho dễ đọc lại. */}
+        {input('code', 'Mã đặt lại (8 ký tự)', {
+          autoCapitalize: 'characters',
+          autoCorrect: false,
+          autoComplete: 'one-time-code',
+          spellCheck: false,
+          placeholder: 'K7Q2MX4P',
+          style: {
+            fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace',
+            letterSpacing: 4,
+          },
+        })}
+        {input('newPassword', 'Mật khẩu mới (8 đến 72 ký tự)', {
           secureTextEntry: true,
           autoComplete: 'new-password',
         })}

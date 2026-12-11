@@ -311,17 +311,41 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * Hàng đợi báo cáo trong phạm vi trưởng họ, trưởng chi (UC-AUTH-09)
+         * @description BR-COM-12, BR-AUTH-15 tầng 3. Trưởng họ (BRANCH_ADMIN không gán chi) thấy báo cáo của mọi nội dung trong dòng họ; trưởng chi chỉ thấy báo cáo của nội dung thuộc chi mình và chi con (nội dung không thuộc chi nào chỉ trưởng họ thấy). Chi lấy theo nội dung bị báo cáo (bình luận theo bài đăng). Mặc định `status = PENDING`; mỗi nội dung một dòng, `reportCount` là số lượt báo cáo cùng trạng thái, `total` đếm theo nội dung. Chưa xác minh trả 403 PERM_002; MEMBER và SYSTEM_ADMIN (dùng /admin/content-reports) trả 403 PERM_001.
+         */
+        get: operations["listScopedContentReports"];
         put?: never;
         /**
          * Báo cáo nội dung vi phạm
-         * @description Thành viên đã xác minh báo cáo bài đăng, bình luận, sự kiện hoặc thông báo trong phạm vi mình xem được (BR-COM-12). Mỗi người chỉ báo cáo một lần cho mỗi nội dung; báo cáo trùng trả 409 CONFLICT_001. Nội dung không tồn tại trả 404 NOT_FOUND_001; chưa xác minh trả 403 PERM_002; không đủ vai trò hoặc nội dung ngoài phạm vi được xem trả 403 PERM_001. Mỗi người tối đa 20 báo cáo mỗi giờ, vượt thì 429 RATE_001 kèm Retry-After (conventions.md mục 7.1). Quản trị xử lý báo cáo ở /admin/content-reports (auth.yaml, UC-AUTH-09).
+         * @description Thành viên đã xác minh báo cáo bài đăng, bình luận, sự kiện hoặc thông báo trong phạm vi mình xem được (BR-COM-12). Mỗi người chỉ báo cáo một lần cho mỗi nội dung; báo cáo trùng trả 409 CONFLICT_001. Nội dung không tồn tại trả 404 NOT_FOUND_001; chưa xác minh trả 403 PERM_002; không đủ vai trò hoặc nội dung ngoài phạm vi được xem trả 403 PERM_001. Mỗi người tối đa 20 báo cáo mỗi giờ, vượt thì 429 RATE_001 kèm Retry-After (conventions.md mục 7.1). Quản trị xử lý báo cáo ở /admin/content-reports (auth.yaml, UC-AUTH-09); trưởng họ, trưởng chi xử lý trong phạm vi ở GET, PATCH /content-reports.
          */
         post: operations["createContentReport"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/content-reports/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Trưởng họ, trưởng chi xử lý báo cáo trong phạm vi (UC-AUTH-09)
+         * @description Cùng ngữ nghĩa với PATCH /admin/content-reports/{id} (auth.yaml): quyết định áp cho cả nội dung, ghi nhật ký CONTENT_HIDDEN, REPORT_DISMISSED, CONTENT_RESTORED với người xử lý là người gọi, gửi thông báo và cập nhật chỉ mục AI. Báo cáo không tồn tại hoặc ngoài phạm vi (gia đình khác; trưởng chi với báo cáo của chi khác hay nội dung toàn dòng họ) trả 404 NOT_FOUND_001. Báo cáo đã xử lý, khôi phục báo cáo không ở trạng thái HIDDEN, hoặc khôi phục nội dung do SYSTEM_ADMIN ẩn trả 409 ADM_002. Chưa xác minh trả 403 PERM_002; MEMBER và SYSTEM_ADMIN trả 403 PERM_001.
+         */
+        patch: operations["reviewScopedContentReport"];
         trace?: never;
     };
     "/events": {
@@ -1246,6 +1270,56 @@ export interface components {
             success: boolean;
             data: components["schemas"]["ContentReport"];
         };
+        /** @description Một dòng hàng đợi báo cáo trong phạm vi trưởng họ, trưởng chi. Như ContentReport của auth.yaml nhưng không có familyName. */
+        ModerationReport: {
+            /** Format: uuid */
+            id: string;
+            targetType: components["schemas"]["ContentType"];
+            /** Format: uuid */
+            targetId: string;
+            /** Format: uuid */
+            familyId: string;
+            /** Format: uuid */
+            reporterId: string;
+            /** @description Lý do của báo cáo sớm nhất */
+            reason: string;
+            /** @description Trích tối đa 200 ký tự nội dung bị báo cáo */
+            contentSnippet: string;
+            /** @description Họ tên người đăng nội dung (tài khoản đã xóa hiện "Thành viên đã rời hệ thống"; null nếu không xác định được người đăng). */
+            contentOwnerName: string | null;
+            /** @description Số lượt báo cáo cùng trạng thái của nội dung (gộp theo nội dung). */
+            reportCount: number;
+            status: components["schemas"]["ReportStatus"];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        ModerationReportResponse: {
+            /** @example true */
+            success: boolean;
+            data: components["schemas"]["ModerationReport"];
+        };
+        ModerationReportListResponse: {
+            /** @example true */
+            success: boolean;
+            data: components["schemas"]["ModerationReport"][];
+            meta: {
+                /** @example 0 */
+                page: number;
+                /** @example 20 */
+                size: number;
+                /** @example 1 */
+                total: number;
+            };
+        };
+        ContentReportReviewRequest: {
+            /**
+             * @description Giống ContentReportReviewRequest của auth.yaml. RESTORE_CONTENT chỉ với báo cáo HIDDEN.
+             * @enum {string}
+             */
+            action: "HIDE_CONTENT" | "DISMISS" | "RESTORE_CONTENT";
+        };
         UploadMediaRequest: {
             /** Format: binary */
             file: string;
@@ -1260,6 +1334,25 @@ export interface components {
         };
     };
     responses: {
+        /** @description Báo cáo đã được xử lý, hoặc không khôi phục được */
+        ReportProcessedError: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "success": false,
+                 *       "error": {
+                 *         "code": "ADM_002",
+                 *         "message": "Nội dung do quản trị hệ thống ẩn, chỉ quản trị hệ thống khôi phục được",
+                 *         "details": []
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["ErrorResponse"];
+            };
+        };
         /** @description Token hết hạn hoặc không hợp lệ */
         AuthError: {
             headers: {
@@ -2587,6 +2680,64 @@ export interface operations {
             404: components["responses"]["NotFoundError"];
         };
     };
+    listScopedContentReports: {
+        parameters: {
+            query?: {
+                /** @description Mặc định PENDING. */
+                status?: components["schemas"]["ReportStatus"];
+                /** @description Lọc theo loại nội dung. */
+                targetType?: components["schemas"]["ContentType"];
+                page?: components["parameters"]["Page"];
+                size?: components["parameters"]["Size"];
+                /** @description Chỉ createdAt,desc hoặc createdAt,asc. */
+                sort?: "createdAt,desc" | "createdAt,asc";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Thành công */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "success": true,
+                     *       "data": [
+                     *         {
+                     *           "id": "e5f6a7b8-c9d0-4e1f-8a2b-3c4d5e6f7a81",
+                     *           "targetType": "POST",
+                     *           "targetId": "550e8400-e29b-41d4-a716-446655440000",
+                     *           "familyId": "3f2a8c1e-0b7d-4e55-9a31-5d2c6b8e1a01",
+                     *           "reporterId": "2c7e9a10-5b3d-4f6a-8e21-7d9c0b1a2e33",
+                     *           "reason": "Bài đăng quảng cáo không liên quan.",
+                     *           "contentSnippet": "Mua hàng giảm giá 50% tại...",
+                     *           "contentOwnerName": "Nguyễn Văn Bình",
+                     *           "reportCount": 3,
+                     *           "status": "PENDING",
+                     *           "createdAt": "2026-10-12T09:30:00+07:00",
+                     *           "updatedAt": "2026-10-12T09:30:00+07:00"
+                     *         }
+                     *       ],
+                     *       "meta": {
+                     *         "page": 0,
+                     *         "size": 20,
+                     *         "total": 1
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ModerationReportListResponse"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["AuthError"];
+            403: components["responses"]["PermissionError"];
+        };
+    };
     createContentReport: {
         parameters: {
             query?: never;
@@ -2639,6 +2790,43 @@ export interface operations {
             404: components["responses"]["NotFoundError"];
             409: components["responses"]["DuplicateReportError"];
             429: components["responses"]["ReportRateLimitError"];
+        };
+    };
+    reviewScopedContentReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description UUID của tài nguyên */
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "action": "HIDE_CONTENT"
+                 *     }
+                 */
+                "application/json": components["schemas"]["ContentReportReviewRequest"];
+            };
+        };
+        responses: {
+            /** @description Báo cáo sau khi xử lý */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModerationReportResponse"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["AuthError"];
+            403: components["responses"]["PermissionError"];
+            404: components["responses"]["NotFoundError"];
+            409: components["responses"]["ReportProcessedError"];
         };
     };
     listEvents: {

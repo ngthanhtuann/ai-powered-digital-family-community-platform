@@ -375,3 +375,100 @@ export function isValidDate(value: string): boolean {
   const d = new Date(`${value}T00:00:00Z`);
   return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === value;
 }
+
+export interface ActionMenuItem {
+  label: string;
+  onSelect: () => void;
+  danger?: boolean;
+  /** Kẻ vạch ngăn phía trên (tách thao tác nguy hiểm), như ActionMenu của web. */
+  separated?: boolean;
+}
+
+/** Nút "⋯" mở bảng thao tác trượt từ dưới lên (như ActionMenu của web). Không có mục nào thì không hiện. */
+export function ActionMenu({ label, items }: { label: string; items: ActionMenuItem[] }) {
+  const [open, setOpen] = useState(false);
+  if (items.length === 0) return null;
+  const choose = (item: ActionMenuItem) => {
+    setOpen(false);
+    // Đợi bảng đóng hẳn: mở Alert hoặc màn mới khi Modal còn đang đóng thì iOS bỏ qua.
+    setTimeout(item.onSelect, 300);
+  };
+  return (
+    <>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        hitSlop={8}
+        onPress={() => setOpen(true)}
+        style={{
+          minWidth: 44,
+          minHeight: 44,
+          alignItems: 'center',
+          justifyContent: 'center',
+          borderRadius: radius.control,
+        }}
+      >
+        <Text style={{ fontSize: 22, fontWeight: '700', color: colors.textSecondary }}>⋯</Text>
+      </Pressable>
+      <Modal visible={open} transparent animationType="slide" onRequestClose={() => setOpen(false)}>
+        <Pressable
+          accessibilityLabel="Đóng"
+          onPress={() => setOpen(false)}
+          style={{ flex: 1, backgroundColor: 'rgba(44,24,16,0.4)', justifyContent: 'flex-end' }}
+        >
+          <View
+            style={{
+              backgroundColor: colors.surface,
+              borderTopLeftRadius: radius.card,
+              borderTopRightRadius: radius.card,
+              paddingTop: 8,
+              paddingBottom: 24,
+            }}
+          >
+            <Text
+              style={[
+                text.caption,
+                { color: colors.textSecondary, paddingHorizontal: 16, paddingVertical: 8 },
+              ]}
+            >
+              {label}
+            </Text>
+            {items.map((item) => (
+              <Pressable
+                key={item.label}
+                accessibilityRole="button"
+                onPress={() => choose(item)}
+                style={{
+                  minHeight: 48,
+                  justifyContent: 'center',
+                  paddingHorizontal: 16,
+                  borderTopWidth: item.separated ? 1 : 0,
+                  borderColor: colors.border,
+                }}
+              >
+                <Text
+                  style={[text.body, { color: item.danger ? colors.error : colors.textPrimary }]}
+                >
+                  {item.label}
+                </Text>
+              </Pressable>
+            ))}
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => setOpen(false)}
+              style={{
+                minHeight: 48,
+                justifyContent: 'center',
+                paddingHorizontal: 16,
+                borderTopWidth: 1,
+                borderColor: colors.border,
+              }}
+            >
+              <Text style={[text.label, { color: colors.textSecondary }]}>Hủy</Text>
+            </Pressable>
+          </View>
+        </Pressable>
+      </Modal>
+    </>
+  );
+}
