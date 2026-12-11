@@ -13,8 +13,13 @@ import {
   type EventRequest,
   type RsvpStatus,
 } from '@/services/events/events';
-import { formatDateTime, fromFamilyInput, toFamilyInput } from '@/lib/datetime';
+import { FAMILY_TIME_ZONE, formatDateTime, fromFamilyInput, toFamilyInput } from '@/lib/datetime';
 import { AdminFamilyPicker, useAdminFamily } from '@/components/admin/AdminFamilyPicker';
+import { useConfirm } from '@/components/ui/ConfirmDialog';
+import { useBranchScope } from '@/components/heritage/HeritageAccess';
+import { PersonPicker } from '@/components/genealogy/PersonPicker';
+import { genealogyApi } from '@/services/genealogy';
+import { ApiError } from '@/lib/api';
 
 const inputClass =
   'min-w-0 w-full rounded-control border border-border-strong bg-surface-muted px-3 py-2 text-body ' +
@@ -131,13 +136,43 @@ function EventFields({
 
 function Participants({
   eventId,
+  familyId,
+  canManage,
   canManageAttendance,
 }: {
   eventId: string;
+  familyId: string;
+  canManage: boolean;
   canManageAttendance: boolean;
 }) {
   const [filter, setFilter] = useState<RsvpStatus | ''>('');
+  const [personId, setPersonId] = useState('');
   const cache = useQueryClient();
+  const [confirm, confirmDialog] = useConfirm();
+  const refresh = () => Promise.all([
+    cache.invalidateQueries({ queryKey: ['event-participants', eventId] }),
+    cache.invalidateQueries({ queryKey: ['events'] }),
+  ]);
+  // UC-EVT-03, BR-EVT-03: chỉ thêm được người đã có tài khoản; người đã có trong danh sách trả 409 CONFLICT_001.
+  const add = useMutation({
+    mutationFn: async () => {
+      const person = await cache.fetchQuery({ queryKey: ['person', personId], queryFn: () => genealogyApi.person(personId) });
+      return eventsApi.addParticipant(eventId, person.userId!);
+    },
+    onSuccess: async () => {
+      setPersonId('');
+      await refresh();
+    },
+  });
+  const remove = useMutation({
+    mutationFn: (participantId: string) => eventsApi.removeParticipant(participantId),
+    onSuccess: () => {
+      add.reset();
+      return refresh();
+    },
+  });
+  const addError = add.error instanceof ApiError && add.error.code === 'CONFLICT_001'
+    ? 'Người này đã có trong danh sách tham dự.' : errorText(add.error);
   const query = useInfiniteQuery({
     queryKey: ['event-participants', eventId, filter],
     initialPageParam: 0,
@@ -169,6 +204,15 @@ function Participants({
           </option>
         ))}
       </select>
+      {canManage && (
+        <form className="mt-3 grid gap-2" onSubmit={(e) => { e.preventDefault(); if (personId) add.mutate(); }}>
+          <PersonPicker label="Thêm người tham dự" familyId={familyId} value={personId} onChange={setPersonId}
+            optionDisabled={(p) => !p.userId} />
+          <p className="text-sm text-text-secondary">Chỉ chọn được người đã có tài khoản; người được thêm mặc định ở trạng thái “Có thể”.</p>
+          <Button type="submit" fullWidth={false} loading={add.isPending} disabled={!personId}>Thêm</Button>
+          {add.isError && <p role="alert" className="text-error">{addError}</p>}
+        </form>
+      )}
       {query.isPending && <p className="mt-2 text-sm">Đang tải danh sách...</p>}
       {query.isError && (
         <div role="alert" className="mt-2 space-y-2">
@@ -200,9 +244,26 @@ function Participants({
                 Đã có mặt
               </label>
             )}
+            {canManage && (
+              <Button variant="secondary" fullWidth={false} disabled={remove.isPending}
+                onClick={async () => {
+                  if (await confirm({
+                    title: 'Gỡ người tham dự?',
+                    message: `${person.displayName} sẽ bị gỡ khỏi danh sách người tham dự của sự kiện này.`,
+                    confirmText: 'Gỡ', danger: true,
+                  })) remove.mutate(person.id);
+                }}>
+                Gỡ
+              </Button>
+            )}
           </li>
         ))}
       </ul>
+      {remove.isError && (
+        <p role="alert" className="mt-2 text-error">
+          {errorText(remove.error)}
+        </p>
+      )}
       {updateAttendance.isError && (
         <p role="alert" className="mt-2 text-error">
           {errorText(updateAttendance.error)}
@@ -220,11 +281,14 @@ function Participants({
           Xem thêm
         </Button>
       )}
+      {confirmDialog}
     </section>
   );
 }
 
-function EventCard({ event, userId, admin }: { event: Event; userId?: string; admin: boolean }) {
+type ScopeCheck = (branchId?: string | null) => boolean;
+
+function EventCard({ event, userId, canScope }: { event: Event; userId?: string; canScope: ScopeCheck }) {
   const cache = useQueryClient();
   const [showParticipants, setShowParticipants] = useState(false);
   const [editing, setEditing] = useState(false);
@@ -238,7 +302,8 @@ function EventCard({ event, userId, admin }: { event: Event; userId?: string; ad
       location: event.location ?? '',
     },
   });
-  const canManage = event.createdBy === userId || admin;
+  // Ẩn Sửa/Hủy với sự kiện ngoài phạm vi quản lý (BR-EVT-01) thay vì để bấm rồi bị 403.
+  const canManage = event.createdBy === userId || canScope(event.branchId);
   const started = new Date(event.startAt).getTime() <= Date.now();
   const refresh = async () => {
     await Promise.all([
@@ -269,6 +334,7 @@ function EventCard({ event, userId, admin }: { event: Event; userId?: string; ad
     onSuccess: refresh,
   });
 
+  const [confirm, confirmDialog] = useConfirm();
   return (
     <article className="min-w-0 space-y-3 rounded-xl border border-border bg-surface p-4 shadow-sm md:p-5">
       <div className="flex flex-wrap items-start justify-between gap-2">
@@ -291,8 +357,8 @@ function EventCard({ event, userId, admin }: { event: Event; userId?: string; ad
               variant="danger"
               fullWidth={false}
               loading={remove.isPending}
-              onClick={() => {
-                if (window.confirm('Hủy sự kiện này?')) remove.mutate();
+              onClick={async () => {
+                if (await confirm({ title: 'Hủy sự kiện?', message: `Sự kiện “${event.title}” sẽ bị hủy.`, confirmText: 'Hủy sự kiện', danger: true })) remove.mutate();
               }}
             >
               Hủy sự kiện
@@ -370,15 +436,131 @@ function EventCard({ event, userId, admin }: { event: Event; userId?: string; ad
       >
         {showParticipants ? 'Ẩn người tham dự' : 'Xem danh sách người tham dự'}
       </button>
-      {showParticipants && <Participants eventId={event.id} canManageAttendance={admin} />}
-      <EventGallery eventId={event.id} />
+      {showParticipants && <Participants eventId={event.id} familyId={event.familyId} canManage={canManage}
+        canManageAttendance={canScope(event.branchId)} />}
+      <EventGallery eventId={event.id} canDelete={canManage} />
+      {confirmDialog}
     </article>
+  );
+}
+
+const WEEKDAYS = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
+const ymd = (date: Date) => date.toISOString().slice(0, 10);
+
+/** Ô của lưới tháng, tuần bắt đầu Thứ Hai (học từ big-calendar helpers.ts getCalendarCells, chỉ dùng Date). */
+function monthCells(year: number, month: number) {
+  const offset = (new Date(Date.UTC(year, month, 1)).getUTCDay() + 6) % 7;
+  const days = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+  return Array.from({ length: Math.ceil((offset + days) / 7) * 7 }, (_, i) => {
+    const date = new Date(Date.UTC(year, month, 1 - offset + i));
+    return { key: ymd(date), day: date.getUTCDate(), inMonth: date.getUTCMonth() === month };
+  });
+}
+
+/** Lấy hết sự kiện trong khoảng: API trả 20 sự kiện mỗi trang. */
+async function eventsBetween(from: string, to: string, familyId?: string) {
+  const all: Event[] = [];
+  for (let page = 0; ; page++) {
+    const result = await eventsApi.list(page, from, to, familyId);
+    all.push(...result.items);
+    if ((page + 1) * result.meta.size >= result.meta.total) return all;
+  }
+}
+
+/** Xem sự kiện theo lịch tháng (GET /events?from&to có sẵn); bấm một ngày để xem và phản hồi sự kiện ngày đó. */
+function MonthCalendar({ familyId, userId, canScope }: { familyId?: string; userId?: string; canScope: ScopeCheck }) {
+  const today = localDateTime(new Date().toISOString()).slice(0, 10);
+  const thisMonth = { year: Number(today.slice(0, 4)), month: Number(today.slice(5, 7)) - 1 };
+  const [shown, setShown] = useState(thisMonth);
+  const [day, setDay] = useState(today);
+  const cells = monthCells(shown.year, shown.month);
+  const afterLast = ymd(new Date(Date.parse(cells[cells.length - 1].key) + 24 * 60 * 60 * 1000));
+  const from = iso(`${cells[0].key}T00:00`) ?? '';
+  const to = iso(`${afterLast}T00:00`) ?? '';
+  const events = useQuery({
+    queryKey: ['events', 'month', from, familyId ?? 'own'],
+    queryFn: () => eventsBetween(from, to, familyId),
+  });
+  const byDay = new Map<string, Event[]>();
+  events.data?.forEach((event) => {
+    const key = localDateTime(event.startAt).slice(0, 10);
+    byDay.set(key, [...(byDay.get(key) ?? []), event]);
+  });
+  const move = (delta: number) => setShown(({ year, month }) => {
+    const date = new Date(Date.UTC(year, month + delta, 1));
+    return { year: date.getUTCFullYear(), month: date.getUTCMonth() };
+  });
+  const dayEvents = byDay.get(day) ?? [];
+  const dayTitle = new Date(`${day}T12:00:00+07:00`).toLocaleDateString('vi-VN', {
+    timeZone: FAMILY_TIME_ZONE, weekday: 'long', day: 'numeric', month: 'numeric', year: 'numeric',
+  });
+  // Tên class viết đủ để Tailwind sinh ra được.
+  const going = (event: Event) => event.myRsvpStatus === 'GOING';
+  return (
+    <section aria-label="Lịch tháng" className="space-y-4">
+      <div className="flex flex-wrap items-center gap-2">
+        <Button variant="secondary" fullWidth={false} aria-label="Tháng trước" onClick={() => move(-1)}>‹</Button>
+        <h2 className="min-w-[9rem] text-center font-semibold">Tháng {shown.month + 1}/{shown.year}</h2>
+        <Button variant="secondary" fullWidth={false} aria-label="Tháng sau" onClick={() => move(1)}>›</Button>
+        <Button variant="secondary" fullWidth={false} onClick={() => { setShown(thisMonth); setDay(today); }}>Hôm nay</Button>
+        {events.isFetching && <span className="text-caption text-text-secondary">Đang tải...</span>}
+      </div>
+      {events.isError && (
+        <div role="alert" className="space-y-2">
+          <p className="break-words text-error">{errorText(events.error)}</p>
+          <Button variant="secondary" fullWidth={false} onClick={() => void events.refetch()}>Thử lại</Button>
+        </div>
+      )}
+      <div className="grid grid-cols-7 overflow-hidden rounded-card border-l border-t border-border bg-surface">
+        {WEEKDAYS.map((name) => (
+          <div key={name} className="border-b border-r border-border py-2 text-center text-caption font-semibold text-text-secondary">
+            {name}
+          </div>
+        ))}
+        {cells.map((cell) => {
+          const list = byDay.get(cell.key) ?? [];
+          const chosen = cell.key === day;
+          return (
+            <button key={cell.key} type="button" aria-pressed={chosen} onClick={() => setDay(cell.key)}
+              aria-label={`Ngày ${cell.day}/${Number(cell.key.slice(5, 7))}: ${list.length ? `${list.length} sự kiện` : 'không có sự kiện'}`}
+              className={`flex min-h-16 min-w-0 flex-col items-start gap-1 border-b border-r border-border p-1 text-left hover:bg-surface-muted md:min-h-24 ${
+                cell.inMonth ? '' : 'bg-surface-muted text-text-secondary'} ${chosen ? 'outline outline-2 -outline-offset-2 outline-info' : ''}`}>
+              <span className={`flex h-6 w-6 items-center justify-center rounded-full text-caption font-semibold ${
+                cell.key === today ? 'bg-primary text-cream-on-dark' : ''}`}>{cell.day}</span>
+              {/* Màn hẹp chỉ hiện chấm; từ 768px hiện tên, tối đa 3 sự kiện mỗi ô (big-calendar day-cell.tsx). */}
+              <span className="flex flex-wrap gap-1 md:hidden">
+                {list.slice(0, 3).map((event) => (
+                  <span key={event.id} className={`h-2 w-2 rounded-full ${going(event) ? 'bg-success' : 'bg-info'}`} />
+                ))}
+              </span>
+              {list.slice(0, 3).map((event) => (
+                <span key={event.id}
+                  className={`hidden w-full truncate rounded-control px-1 text-caption md:block ${going(event) ? 'bg-success-soft' : 'bg-info-soft'}`}>
+                  {event.title}
+                </span>
+              ))}
+              {list.length > 3 && <span className="text-caption font-semibold text-text-secondary">+{list.length - 3}</span>}
+            </button>
+          );
+        })}
+      </div>
+      <ul aria-label="Chú giải" className="flex flex-wrap gap-4 text-caption text-text-secondary">
+        <li className="flex items-center gap-1.5"><span aria-hidden="true" className="h-3 w-3 rounded-full bg-success" />Bạn đã báo tham dự</li>
+        <li className="flex items-center gap-1.5"><span aria-hidden="true" className="h-3 w-3 rounded-full bg-info" />Sự kiện khác</li>
+      </ul>
+      <h3 className="font-semibold first-letter:uppercase">{dayTitle}</h3>
+      {!events.isPending && dayEvents.length === 0 && (
+        <p className="rounded-lg bg-surface p-5 text-text-secondary">Không có sự kiện trong ngày này.</p>
+      )}
+      {dayEvents.map((event) => <EventCard key={event.id} event={event} userId={userId} canScope={canScope} />)}
+    </section>
   );
 }
 
 export default function EventsPage() {
   const cache = useQueryClient();
   const [tab, setTab] = useState<'UPCOMING' | 'PAST'>('UPCOMING');
+  const [view, setView] = useState<'list' | 'month'>('list');
   const [cutoff, setCutoff] = useState(() => new Date().toISOString());
   const adminFamily = useAdminFamily() ?? ''; // gia đình chung chọn ở header (SCRUM-118)
   const createForm = useForm<EventValues>({
@@ -388,7 +570,7 @@ export default function EventsPage() {
   const membership = useQuery({ queryKey: ['me-membership'], queryFn: eventsApi.membership });
   const me = useQuery({ queryKey: ['me-user'], queryFn: eventsApi.me });
   const systemAdmin = me.data?.roles.includes('SYSTEM_ADMIN') ?? false;
-  const branchAdmin = membership.data?.role === 'BRANCH_ADMIN';
+  const canScope = useBranchScope();
   const familyId = systemAdmin ? adminFamily.trim() : undefined;
   const ready = systemAdmin ? Boolean(familyId) : membership.data?.status === 'APPROVED';
   const feed = useInfiniteQuery({
@@ -471,6 +653,17 @@ export default function EventsPage() {
               </p>
             )}
           </form>
+          <div role="group" aria-label="Cách xem sự kiện" className="inline-flex overflow-hidden rounded-control border border-border-strong">
+            {([['list', 'Danh sách'], ['month', 'Lịch tháng']] as const).map(([value, label]) => (
+              <button key={value} type="button" aria-pressed={view === value} onClick={() => setView(value)}
+                className={`min-h-11 px-4 text-label focus-visible:outline-2 focus-visible:outline-info ${
+                  view === value ? 'bg-primary text-cream-on-dark' : 'bg-surface text-text-primary hover:bg-surface-muted'}`}>
+                {label}
+              </button>
+            ))}
+          </div>
+          {view === 'month' && <MonthCalendar familyId={familyId} userId={me.data?.id} canScope={canScope} />}
+          {view === 'list' && (<>
           <nav aria-label="Lọc sự kiện" className="flex flex-wrap border-b border-border">
             {(
               [
@@ -513,7 +706,7 @@ export default function EventsPage() {
                 key={event.id}
                 event={event}
                 userId={me.data?.id}
-                admin={branchAdmin || systemAdmin}
+                canScope={canScope}
               />
             ))}
             {feed.hasNextPage && (
@@ -526,6 +719,7 @@ export default function EventsPage() {
               </Button>
             )}
           </section>
+          </>)}
         </>
       )}
     </main>

@@ -113,10 +113,10 @@ flowchart TD
   K -- QUERY hợp lệ --> X
   K -- ANSWER --> T[Câu trả lời từ ngữ cảnh, kèm nguồn]
   K -- Sai schema hoặc bộ lọc lạ --> NF[Không tìm thấy thông tin.]
-  X --> V[Câu trả lời dựng theo khuôn<br/>không nêu tên trẻ dưới 16 tuổi]
+  X --> V[Câu trả lời dựng theo khuôn<br/>trẻ dưới 16 tuổi không kèm năm sinh;<br/>lọc tỉnh thì chỉ đếm trẻ]
 ```
 
-**Đọc sơ đồ bằng lời.** Câu hỏi được chuẩn hóa trước. Nếu là câu hỏi tổng số viết rõ ràng, hoặc câu giống hệt đã được phân tích trong 1 giờ qua, máy chủ tự đếm luôn, không gọi Gemini. Nếu câu không có dấu hiệu tổng hợp, mọi thứ chạy như RAG cũ. Nếu có dấu hiệu tổng hợp, Gemini được gọi đúng một lần và phải trả JSON: hoặc là câu trả lời từ ngữ cảnh, hoặc là truy vấn với bộ lọc trong danh sách cho phép (còn sống/đã mất, giới tính, tỉnh/thành, đời, khoảng năm sinh). Máy chủ kiểm truy vấn rồi tự đếm, nên con số luôn lấy từ cơ sở dữ liệu. JSON sai hoặc bộ lọc lạ thì trả "Không tìm thấy thông tin.", không đoán.
+**Đọc sơ đồ bằng lời.** Câu hỏi được chuẩn hóa trước. Nếu là câu hỏi tổng số viết rõ ràng, hoặc câu giống hệt đã được phân tích trong 1 giờ qua, máy chủ tự đếm luôn, không gọi Gemini. Nếu câu không có dấu hiệu tổng hợp, mọi thứ chạy như RAG cũ. Nếu có dấu hiệu tổng hợp, Gemini được gọi đúng một lần và phải trả JSON: hoặc là câu trả lời từ ngữ cảnh, hoặc là truy vấn với bộ lọc trong danh sách cho phép (còn sống/đã mất, giới tính, tỉnh/thành, đời, khoảng năm sinh). Máy chủ kiểm truy vấn rồi tự đếm, nên con số luôn lấy từ cơ sở dữ liệu. JSON sai, LLM trả "không tìm thấy" hoặc bỏ sót bộ lọc thì máy chủ tự đọc bộ lọc trong danh sách cho phép từ câu hỏi và chỉ điền vào chỗ trống; không đọc được thì trả "Không tìm thấy thông tin.", không đoán. Câu hỏi về quan hệ của một người được nêu tên không đi luồng này.
 
 | Trường hợp | Gọi embedding | Gọi LLM |
 |---|---|---|
@@ -124,11 +124,25 @@ flowchart TD
 | Câu tổng số rõ ràng, hoặc đã nhớ đệm | 0 | 0 |
 | Câu thống kê mới | 1 | 1 |
 
+### 5.4. Dữ kiện tính sẵn và chống chèn lệnh (BR-AI-19, BR-AI-20)
+
+LLM gói Flash-Lite hay sai khi phải tự ghép quan hệ nhiều bước, tự đếm hoặc tự tính thứ trong tuần, nên máy chủ tính trước và đưa vào ngữ cảnh dưới dạng dữ kiện:
+
+1. **Bỏ chèn lệnh** khỏi câu hỏi và lịch sử; câu đòi xem hướng dẫn hệ thống hoặc hỏi họ khác trả "Không tìm thấy thông tin." ngay.
+2. **Viết lại câu nối tiếp** thành câu độc lập khi có lịch sử (1 lần gọi LLM); đại từ chỉ người ở lượt trước được thay bằng họ tên nếu chỉ có một người phù hợp.
+3. **Dò người được nêu tên** trong danh bạ gia đình (họ tên, xưng hô + tên gọi, không dấu, viết tắt chat); quá 3 người khớp thì chỉ giữ người khớp đủ họ tên.
+4. **Tìm kết hợp:** top-k theo vector, cộng hồ sơ của người được nêu tên, nguồn theo loại khi câu hỏi liệt kê sự kiện/bài đăng/câu chuyện/tài liệu, và hồ sơ có nghề khi đếm theo nghề.
+5. **Quan hệ kiểu đồ thị:** với câu hỏi quan hệ, máy chủ gọi `relationshipLabels` và `relationship(A, B)` để ghi nhóm quan hệ, số người, thứ tự sinh, vợ/chồng của các con, cháu lớn/nhỏ nhất và mắt xích giữa hai người. Số lần gọi có trần (tối đa 6 cho dòng hôn nhân).
+6. **Ghép prompt:** câu hỏi nằm giữa ranh giới ngẫu nhiên; ngày dd/MM/yyyy kèm thứ trong tuần; dòng "Hôm nay" để tính "còn bao nhiêu ngày".
+7. **Hậu kiểm:** câu trả lời lộ prompt hoặc mở đầu bằng lời từ chối được đưa về "Không tìm thấy thông tin.".
+
+Trẻ dưới 16 tuổi chỉ xuất hiện trong ngữ cảnh với họ tên, giới tính, quan hệ, thứ tự sinh và nhãn "dưới 16 tuổi"; hồ sơ của trẻ không vào ngữ cảnh và không vào `sources`.
+
 ## 6. Quyền dữ liệu
 1. Tài khoản chưa xác minh không được gọi AI: HTTP 403 `PERM_002`.
 2. Trước khi truy xuất, xác định `family_id`, vai trò và các chi người dùng được xem (qua `MembershipQuery`); áp dụng filter `family_id` và `branch_id` ngay trong retrieval (nội dung theo chi chỉ hiện cho chi đó và chi con, BR-COM-03).
 3. Không truy vấn trực tiếp bảng của `genealogy`, `community` hoặc `heritage`; lấy nguồn qua interface Java của module sở hữu.
-4. Chỉ đưa vào prompt và chỉ mục các trường được phép theo `docs/01-srs/privacy.md` mục 6. Không bao giờ gửi mật khẩu, token, email, số điện thoại, địa chỉ chi tiết, địa chỉ IP, dữ liệu gia đình khác; người dưới 16 tuổi chỉ họ tên và quan hệ.
+4. Chỉ đưa vào prompt và chỉ mục các trường được phép theo `docs/01-srs/privacy.md` mục 6. Không bao giờ gửi mật khẩu, token, email, số điện thoại, địa chỉ chi tiết, địa chỉ IP, dữ liệu gia đình khác; người dưới 16 tuổi chỉ họ tên, giới tính, quan hệ, thứ tự sinh và nhãn "dưới 16 tuổi" (`privacy.md` mục 4).
 5. Gói Gemini miễn phí có ghi chú rằng nội dung gửi đi có thể được dùng để cải thiện sản phẩm. Chỉ dùng dữ liệu giả trong phát triển/thử nghiệm; trước khi dùng dữ liệu gia đình thật, cần đánh giá lại điều khoản và cấu hình gói phù hợp.
 6. Không ghi API key, token xác thực hoặc context nhạy cảm vào log. Log tối thiểu mã lỗi, thời gian xử lý và số token nếu có; nhật ký kiểm toán không chứa nội dung câu hỏi (BR-AUTH-16).
 7. Các module khác gọi AI qua interface Java `AiGateway`; không gọi REST nội bộ và không đọc/ghi trực tiếp các bảng `ai_*`.

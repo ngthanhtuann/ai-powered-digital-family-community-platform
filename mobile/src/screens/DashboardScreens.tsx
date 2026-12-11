@@ -4,7 +4,7 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 import { Text, View } from 'react-native';
 import { AdminFamilyPicker } from '../components/AdminFamilyPicker';
-import { ErrorText, Select, isValidDate, todayIso } from '../components/form-ui';
+import { ErrorText, Segmented, Select, isValidDate, todayIso } from '../components/form-ui';
 import { Button, Card, Loading, Notice, Screen, TextField } from '../components/ui';
 import { dashboardApi, managedBranches, type DashboardReportType } from '../services/admin';
 import { genealogyManageApi } from '../services/genealogy';
@@ -82,7 +82,7 @@ function Bars({
   );
 }
 
-function Metric({ title, value }: { title: string; value: number }) {
+function Metric({ title, value, note }: { title: string; value: number; note?: string }) {
   return (
     <View
       style={{
@@ -100,6 +100,7 @@ function Metric({ title, value }: { title: string; value: number }) {
       <Text style={{ fontSize: 28, lineHeight: 36, fontWeight: '700', color: colors.primary }}>
         {value.toLocaleString('vi-VN')}
       </Text>
+      {note ? <Text style={[text.caption, { color: colors.textSecondary }]}>{note}</Text> : null}
     </View>
   );
 }
@@ -148,6 +149,7 @@ export function DashboardScreen() {
     enabled: scope.isAdmin && Boolean(familyId),
   });
   const csv = useMutation({ mutationFn: () => dashboardApi.exportMembersCsv(params) });
+  const [tab, setTab] = useState<'members' | 'activity'>('members');
   if (!scope.isAdmin) {
     return (
       <Screen>
@@ -160,6 +162,11 @@ export function DashboardScreen() {
     );
   }
   const data = statistics.data;
+  // Như web: tuần gần nhất so với tuần trước; số đời là số thế hệ có thành viên.
+  const weeks = data?.weeklyPosts ?? [];
+  const lastWeek = weeks.at(-1)?.postCount ?? 0;
+  const weekDiff = weeks.length >= 2 ? lastWeek - (weeks.at(-2)?.postCount ?? 0) : null;
+  const generations = data?.generationStats.filter((g) => g.count > 0).length ?? 0;
   return (
     <Screen>
       <Text style={[text.body, { color: colors.textSecondary }]}>
@@ -188,67 +195,106 @@ export function DashboardScreen() {
       {data ? (
         <>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
-            <Metric title="Tổng thành viên" value={data.totalMembers} />
-            <Metric title="Nam" value={data.genderStats.MALE} />
-            <Metric title="Nữ" value={data.genderStats.FEMALE} />
-            <Metric title="Sự kiện sắp tới" value={data.upcomingEvents.length} />
+            <Metric
+              title="Tổng thành viên"
+              value={data.totalMembers}
+              note="Bao gồm thành viên đã mất"
+            />
+            <Metric title="Số đời" value={generations} note="Số thế hệ có thành viên" />
+            <Metric
+              title="Bài đăng tuần gần nhất"
+              value={lastWeek}
+              note={
+                weekDiff === null
+                  ? 'Chưa đủ số liệu để so sánh'
+                  : `${weekDiff >= 0 ? '+' : ''}${weekDiff} so với tuần trước`
+              }
+            />
+            <Metric
+              title="Sự kiện sắp tới"
+              value={data.upcomingEvents.length}
+              note="Sự kiện gần nhất"
+            />
           </View>
-          <Card title="Thành viên theo thế hệ">
-            <Bars
-              items={data.generationStats.map((g) => ({
-                label: `Đời ${g.generation}`,
-                value: g.count,
-              }))}
-              limit={20}
-            />
-          </Card>
-          <Card title="Thành viên theo độ tuổi">
-            <Bars items={data.ageStats.map((a) => ({ label: a.ageRange, value: a.count }))} />
-          </Card>
-          <Card title="Cơ cấu giới tính">
-            <Bars
-              items={[
-                { label: 'Nam', value: data.genderStats.MALE },
-                { label: 'Nữ', value: data.genderStats.FEMALE },
-                { label: 'Khác', value: data.genderStats.OTHER },
-              ]}
-            />
-          </Card>
-          <Card title="Nghề nghiệp" description="Không bao gồm hồ sơ của trẻ dưới 16 tuổi.">
-            <Bars
-              items={data.professionStats.map((p) => ({ label: p.jobTitle, value: p.count }))}
-            />
-          </Card>
-          <Card title="Nơi ở" description="Không bao gồm hồ sơ của trẻ dưới 16 tuổi.">
-            <Bars items={data.locationStats.map((l) => ({ label: l.location, value: l.count }))} />
-          </Card>
-          <Card title="Bài đăng theo tuần" description="8 tuần gần nhất, theo múi giờ Việt Nam.">
-            <Bars
-              unit="bài"
-              items={data.weeklyPosts.map((w) => ({
-                label: `Tuần từ ${w.weekStart.slice(0, 10).split('-').reverse().join('/')}`,
-                value: w.postCount,
-              }))}
-            />
-          </Card>
-          <Card title="Sự kiện sắp tới">
-            {data.upcomingEvents.length === 0 ? (
-              <Text style={[text.body, { color: colors.textSecondary }]}>
-                Chưa có sự kiện sắp tới.
-              </Text>
-            ) : null}
-            {data.upcomingEvents.map((e) => (
-              <View
-                key={e.id}
-                style={{ gap: 2, borderTopWidth: 1, borderColor: colors.border, paddingTop: 8 }}
+          <Segmented
+            label="Nhóm thống kê"
+            value={tab}
+            onChange={setTab}
+            options={[
+              { value: 'members', label: 'Thành viên' },
+              { value: 'activity', label: 'Hoạt động' },
+            ]}
+          />
+          {tab === 'members' ? (
+            <>
+              <Card title="Thành viên theo thế hệ">
+                <Bars
+                  items={data.generationStats.map((g) => ({
+                    label: `Đời ${g.generation}`,
+                    value: g.count,
+                  }))}
+                  limit={20}
+                />
+              </Card>
+              <Card title="Thành viên theo độ tuổi">
+                <Bars items={data.ageStats.map((a) => ({ label: a.ageRange, value: a.count }))} />
+              </Card>
+              <Card title="Cơ cấu giới tính">
+                <Bars
+                  items={[
+                    { label: 'Nam', value: data.genderStats.MALE },
+                    { label: 'Nữ', value: data.genderStats.FEMALE },
+                    { label: 'Khác', value: data.genderStats.OTHER },
+                  ]}
+                />
+              </Card>
+              <Card title="Nghề nghiệp" description="Không bao gồm hồ sơ của trẻ dưới 16 tuổi.">
+                <Bars
+                  items={data.professionStats.map((p) => ({ label: p.jobTitle, value: p.count }))}
+                />
+              </Card>
+              <Card title="Nơi ở" description="Không bao gồm hồ sơ của trẻ dưới 16 tuổi.">
+                <Bars
+                  items={data.locationStats.map((l) => ({ label: l.location, value: l.count }))}
+                />
+              </Card>
+            </>
+          ) : (
+            <>
+              <Card
+                title="Bài đăng theo tuần"
+                description={`8 tuần gần nhất, theo múi giờ Việt Nam. Tổng: ${weeks.reduce((sum, w) => sum + w.postCount, 0)} bài.`}
               >
-                <Text style={[text.label, { color: colors.textPrimary }]}>{e.title}</Text>
-                <Text style={[text.caption, { color: colors.textSecondary }]}>
-                  {new Date(e.startAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}
-                </Text>
-              </View>
-            ))}
-          </Card>
+                <Bars
+                  unit="bài"
+                  items={data.weeklyPosts.map((w) => ({
+                    label: `Tuần từ ${w.weekStart.slice(0, 10).split('-').reverse().join('/')}`,
+                    value: w.postCount,
+                  }))}
+                />
+              </Card>
+              <Card title="Sự kiện sắp tới">
+                {data.upcomingEvents.length === 0 ? (
+                  <Text style={[text.body, { color: colors.textSecondary }]}>
+                    Chưa có sự kiện sắp tới.
+                  </Text>
+                ) : null}
+                {data.upcomingEvents.map((e) => (
+                  <View
+                    key={e.id}
+                    style={{ gap: 2, borderTopWidth: 1, borderColor: colors.border, paddingTop: 8 }}
+                  >
+                    <Text style={[text.label, { color: colors.textPrimary }]}>{e.title}</Text>
+                    <Text style={[text.caption, { color: colors.textSecondary }]}>
+                      {new Date(e.startAt).toLocaleString('vi-VN', {
+                        timeZone: 'Asia/Ho_Chi_Minh',
+                      })}
+                    </Text>
+                  </View>
+                ))}
+              </Card>
+            </>
+          )}
         </>
       ) : null}
     </Screen>
@@ -260,6 +306,14 @@ const REPORT_LABEL: Record<DashboardReportType, string> = {
   COMMUNITY: 'Hoạt động cộng đồng',
   EVENTS: 'Sự kiện',
 };
+
+/** Chọn nhanh khoảng ngày như web; chỉ điền sẵn hai ô ngày. */
+const PRESETS: { label: string; from: () => string }[] = [
+  { label: '7 ngày', from: () => daysAgo(6) },
+  { label: '30 ngày', from: () => daysAgo(29) },
+  { label: '90 ngày', from: () => daysAgo(89) },
+  { label: 'Năm nay', from: () => `${new Date().getFullYear()}-01-01` },
+];
 
 const daysAgo = (days: number) => {
   const d = new Date();
@@ -318,6 +372,22 @@ export function ReportsScreen() {
             label: REPORT_LABEL[t],
           }))}
         />
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+          {PRESETS.map((preset) => {
+            const active = from === preset.from() && to === todayIso();
+            return (
+              <Button
+                key={preset.label}
+                title={preset.label}
+                variant={active ? 'primary' : 'secondary'}
+                onPress={() => {
+                  setFrom(preset.from());
+                  setTo(todayIso());
+                }}
+              />
+            );
+          })}
+        </View>
         <TextField
           label="Từ ngày (YYYY-MM-DD)"
           keyboardType="numbers-and-punctuation"

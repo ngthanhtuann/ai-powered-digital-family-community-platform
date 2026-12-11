@@ -7,6 +7,7 @@ import { ApiError } from '@/lib/api';
 import { Button } from '@/components/ui/Button';
 import { TextField } from '@/components/ui/TextField';
 import { heritageApi } from '@/services/heritage';
+import { PersonPicker } from '@/components/genealogy/PersonPicker';
 import { useHeritageAccess } from './HeritageAccess';
 
 export function StoryForm() {
@@ -18,6 +19,10 @@ export function StoryForm() {
   const [relatedPersonId, setRelatedPersonId] = useState('');
   const [familyId, setFamilyId] = useState('');
   const [error, setError] = useState('');
+
+  const pickerFamilyId = access.isSystemAdmin
+    ? (/^[0-9a-f-]{36}$/i.test(familyId.trim()) ? familyId.trim() : '')
+    : access.familyId ?? '';
 
   const create = useMutation({
     mutationFn: () => {
@@ -50,12 +55,10 @@ export function StoryForm() {
         <TextField label="Family ID" value={familyId} onChange={(event) => setFamilyId(event.target.value)} required />
       )}
       <TextField label="Tiêu đề" value={title} onChange={(event) => setTitle(event.target.value)} maxLength={200} required />
-      <TextField
-        label="Related person ID (không bắt buộc)"
-        value={relatedPersonId}
-        onChange={(event) => setRelatedPersonId(event.target.value)}
-        placeholder="UUID"
-      />
+      {pickerFamilyId && (
+        <PersonPicker label="Thành viên liên quan (không bắt buộc)" familyId={pickerFamilyId} value={relatedPersonId}
+          emptyLabel="Không gắn với ai" onChange={setRelatedPersonId} />
+      )}
       <label className="flex flex-col gap-1.5 text-label">
         Nội dung câu chuyện
         <textarea

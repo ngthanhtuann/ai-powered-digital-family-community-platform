@@ -10,7 +10,16 @@ import { useState } from 'react';
 import { Pressable, Share, Text, View } from 'react-native';
 import { AdminFamilyPicker } from '../components/AdminFamilyPicker';
 import { EmptyPanel, ErrorPanel } from '../components/community-ui';
-import { ErrorText, Pager, Pill, Select } from '../components/form-ui';
+import {
+  ActionMenu,
+  ErrorText,
+  Pager,
+  Pill,
+  Select,
+  TextArea,
+  confirmAction,
+  type ActionMenuItem,
+} from '../components/form-ui';
 import { PersonAvatar } from '../components/genealogy-ui';
 import { Button, Card, Loading, Notice, Screen, TextField } from '../components/ui';
 import type { AppDrawerParamList, RootStackParamList } from '../navigation/types';
@@ -30,6 +39,7 @@ import {
   type Person,
 } from '../services/genealogy';
 import { useFamilyScope } from '../session/FamilyScope';
+import { useSession } from '../session/SessionContext';
 import { colors, radius, text } from '../theme';
 
 type Stack = NativeStackNavigationProp<RootStackParamList>;
@@ -78,23 +88,68 @@ export function MembersScreen({
   const familyId = scope.familyId;
   const [search, setSearch] = useState('');
   const [q, setQ] = useState('');
+  const [branchId, setBranchId] = useState('');
+  const [status, setStatus] = useState<'' | 'alive' | 'deceased'>('');
   const [page, setPage] = useState(0);
+  const branches = useBranches(familyId);
+  const branchName = new Map((branches.data?.items ?? []).map((b) => [b.id ?? '', b.name ?? '']));
   const list = useQuery({
-    queryKey: ['members', familyId, q, page],
+    queryKey: ['members', familyId, q, branchId, status, page],
     enabled: Boolean(familyId),
     queryFn: () =>
       genealogyManageApi.persons(familyId as string, {
         q: q || undefined,
+        branchId: branchId || undefined,
+        isDeceased: status ? status === 'deceased' : undefined,
         page,
         size: PAGE_SIZE,
         sort: 'fullName,asc',
       }),
   });
   const me = useQuery({ queryKey: ['person', 'me'], queryFn: genealogyApi.myPerson, retry: false });
+  const filtered = Boolean(q || branchId || status);
   const runSearch = () => {
     setPage(0);
     setQ(search.trim());
   };
+  const actionsOf = (p: Person): ActionMenuItem[] => [
+    // BR-GEN-20: Sửa theo canEdit do backend tính (chính chủ, hoặc quản trị với hồ sơ chưa có tài khoản).
+    ...(p.canEdit
+      ? [
+          {
+            label: 'Sửa thông tin',
+            onSelect: () =>
+              p.id === me.data?.id
+                ? stack?.navigate('EditProfile', { personId: p.id! })
+                : stack?.navigate('PersonForm', { personId: p.id! }),
+          },
+        ]
+      : []),
+    // Thêm quan hệ theo canManage của từng người (phạm vi chi); ngoài phạm vi thì ẩn.
+    ...(p.canManage
+      ? [
+          {
+            label: 'Thêm cha/mẹ',
+            onSelect: () => stack?.navigate('RelativeForm', { personId: p.id!, mode: 'parent' }),
+          },
+          {
+            label: 'Thêm vợ/chồng',
+            onSelect: () => stack?.navigate('RelativeForm', { personId: p.id!, mode: 'spouse' }),
+          },
+        ]
+      : []),
+    // BR-AUTH-24: chỉ trưởng họ hoặc quản trị cấp mã, không cấp cho chính mình.
+    ...(scope.isFamilyHead && p.userId && p.userId !== me.data?.userId
+      ? [
+          {
+            label: 'Cấp mã đặt lại mật khẩu',
+            separated: true,
+            onSelect: () =>
+              stack?.navigate('ResetCode', { userId: p.userId!, fullName: p.fullName ?? '' }),
+          },
+        ]
+      : []),
+  ];
   return (
     <Screen>
       <Text style={[text.body, { color: colors.textSecondary }]}>
@@ -102,7 +157,7 @@ export function MembersScreen({
       </Text>
       {scope.isSystemAdmin ? <AdminFamilyPicker /> : null}
       {scope.isAdmin && familyId ? (
-        <Button title="Thêm thành viên" onPress={() => stack?.navigate('PersonForm', {})} />
+        <Button title="+ Thêm thành viên" onPress={() => stack?.navigate('PersonForm', {})} />
       ) : null}
       {!familyId ? <EmptyPanel message="Chưa chọn gia đình." /> : null}
       {familyId ? (
@@ -115,67 +170,149 @@ export function MembersScreen({
             onSubmitEditing={runSearch}
           />
           <Button title="Tìm" variant="secondary" onPress={runSearch} />
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            {(branches.data?.items.length ?? 0) > 0 ? (
+              <View style={{ flex: 1 }}>
+                <Select
+                  label="Chi"
+                  value={branchId}
+                  onChange={(v) => {
+                    setPage(0);
+                    setBranchId(v);
+                  }}
+                  options={[
+                    { value: '', label: 'Tất cả các chi' },
+                    ...(branches.data?.items ?? []).map((b) => ({
+                      value: b.id ?? '',
+                      label: b.name ?? '',
+                    })),
+                  ]}
+                />
+              </View>
+            ) : null}
+            <View style={{ flex: 1 }}>
+              <Select
+                label="Trạng thái"
+                value={status}
+                onChange={(v) => {
+                  setPage(0);
+                  setStatus(v);
+                }}
+                options={[
+                  { value: '' as const, label: 'Tất cả' },
+                  { value: 'alive' as const, label: 'Còn sống' },
+                  { value: 'deceased' as const, label: 'Đã mất' },
+                ]}
+              />
+            </View>
+          </View>
+          {filtered ? (
+            <Button
+              title="Xóa lọc"
+              variant="secondary"
+              onPress={() => {
+                setSearch('');
+                setQ('');
+                setBranchId('');
+                setStatus('');
+                setPage(0);
+              }}
+            />
+          ) : null}
           {list.isPending ? <Loading label="Đang tải danh sách..." /> : null}
           {list.isError ? <ErrorPanel error={list.error} retry={() => list.refetch()} /> : null}
           {list.isSuccess && list.data.items.length === 0 ? (
             <EmptyPanel
-              message={q ? 'Không có thành viên phù hợp.' : 'Gia đình chưa có thành viên.'}
+              message={filtered ? 'Không có thành viên phù hợp.' : 'Gia đình chưa có thành viên.'}
             />
           ) : null}
-          {list.data?.items.map((p) => (
-            <Card key={p.id}>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={`Mở trang cá nhân ${p.fullName}`}
-                onPress={() => stack?.navigate('PersonDetail', { personId: p.id! })}
-                style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44 }}
-              >
-                <PersonAvatar name={p.fullName} gender={p.gender} mediaId={p.avatarMediaId} />
-                <View style={{ flex: 1 }}>
-                  <Text style={[text.label, { color: colors.textPrimary }]}>{p.fullName}</Text>
-                  <Text style={[text.caption, { color: colors.textSecondary }]}>
-                    {[yearOf(p) && `Sinh ${yearOf(p)}`, p.currentProvince, p.isDeceased && 'Đã mất']
-                      .filter(Boolean)
-                      .join(' · ') || 'Chưa có thông tin'}
-                  </Text>
+          {list.isSuccess && list.data.items.length > 0 ? (
+            <View
+              style={{
+                backgroundColor: colors.surface,
+                borderRadius: radius.card,
+                borderWidth: 1,
+                borderColor: colors.border,
+              }}
+            >
+              {list.data.items.map((p, index) => (
+                <View
+                  key={p.id}
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 4,
+                    paddingLeft: 12,
+                    paddingVertical: 6,
+                    borderTopWidth: index === 0 ? 0 : 1,
+                    borderColor: colors.border,
+                  }}
+                >
+                  {/* Bấm cả dòng để mở trang cá nhân; thao tác gom vào nút "⋯" như web. */}
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`Mở trang cá nhân ${p.fullName}`}
+                    onPress={() => stack?.navigate('PersonDetail', { personId: p.id! })}
+                    style={{
+                      flex: 1,
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      gap: 12,
+                      minHeight: 44,
+                    }}
+                  >
+                    <PersonAvatar name={p.fullName} gender={p.gender} mediaId={p.avatarMediaId} />
+                    <View style={{ flex: 1, gap: 2 }}>
+                      <View
+                        style={{
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          gap: 6,
+                          flexWrap: 'wrap',
+                        }}
+                      >
+                        <Text style={[text.label, { color: colors.textPrimary }]} numberOfLines={1}>
+                          {p.fullName}
+                        </Text>
+                        {p.userId ? (
+                          <Text
+                            style={[
+                              text.caption,
+                              {
+                                color: colors.success,
+                                backgroundColor: colors.successSoft,
+                                borderRadius: 999,
+                                paddingHorizontal: 8,
+                              },
+                            ]}
+                          >
+                            Có tài khoản
+                          </Text>
+                        ) : null}
+                      </View>
+                      <Text
+                        style={[text.caption, { color: colors.textSecondary }]}
+                        numberOfLines={1}
+                      >
+                        {[
+                          yearOf(p) && `Sinh ${yearOf(p)}`,
+                          p.currentProvince,
+                          p.isDeceased && 'Đã mất',
+                          p.branchId && branchName.get(p.branchId),
+                        ]
+                          .filter(Boolean)
+                          .join(' · ') || 'Chưa có thông tin'}
+                      </Text>
+                    </View>
+                  </Pressable>
+                  <ActionMenu
+                    label={`Thao tác với ${p.fullName ?? 'thành viên'}`}
+                    items={actionsOf(p)}
+                  />
                 </View>
-              </Pressable>
-              {p.canEdit || scope.isAdmin ? (
-                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-                  {/* BR-GEN-20: nút Sửa theo canEdit do backend tính (chính chủ, hoặc quản trị với hồ sơ chưa có tài khoản). */}
-                  {p.canEdit ? (
-                    <Button
-                      title="Sửa"
-                      variant="secondary"
-                      onPress={() =>
-                        p.id === me.data?.id
-                          ? stack?.navigate('EditProfile', { personId: p.id! })
-                          : stack?.navigate('PersonForm', { personId: p.id! })
-                      }
-                    />
-                  ) : null}
-                  {scope.isAdmin ? (
-                    <Button
-                      title="Thêm cha/mẹ"
-                      variant="secondary"
-                      onPress={() =>
-                        stack?.navigate('RelativeForm', { personId: p.id!, mode: 'parent' })
-                      }
-                    />
-                  ) : null}
-                  {scope.isAdmin ? (
-                    <Button
-                      title="Thêm vợ/chồng"
-                      variant="secondary"
-                      onPress={() =>
-                        stack?.navigate('RelativeForm', { personId: p.id!, mode: 'spouse' })
-                      }
-                    />
-                  ) : null}
-                </View>
-              ) : null}
-            </Card>
-          ))}
+              ))}
+            </View>
+          ) : null}
           <Pager
             page={page}
             total={list.data?.meta.total ?? 0}
@@ -591,6 +728,7 @@ export function FamilyRolesScreen({
       {!familyId ? <EmptyPanel message="Chưa chọn gia đình." /> : null}
       {list.isPending && familyId ? <Loading label="Đang tải danh sách..." /> : null}
       <ErrorText error={list.error} />
+      {familyId ? <FamilyCard familyId={familyId} canDelete={scope.isSystemAdmin} /> : null}
       {familyId && list.isSuccess ? <BranchOverview familyId={familyId} stack={stack} /> : null}
       {list.isSuccess ? (
         <Card title="Tất cả tài khoản">
@@ -613,7 +751,7 @@ export function FamilyRolesScreen({
                   Tài khoản của bạn
                 </Text>
               ) : (
-                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                   <Button
                     title="Phân công"
                     variant="secondary"
@@ -621,12 +759,18 @@ export function FamilyRolesScreen({
                   />
                   {/* BR-AUTH-24: trưởng họ không cấp mã cho trưởng họ khác; quản trị thì được. */}
                   {scope.isSystemAdmin || a.role !== 'BRANCH_ADMIN' || a.branchId ? (
-                    <Button
-                      title="Cấp mã đặt lại mật khẩu"
-                      variant="secondary"
-                      onPress={() =>
-                        stack?.navigate('ResetCode', { userId: a.userId, fullName: a.fullName })
-                      }
+                    <ActionMenu
+                      label={`Thao tác khác với tài khoản ${a.fullName}`}
+                      items={[
+                        {
+                          label: 'Cấp mã đặt lại mật khẩu',
+                          onSelect: () =>
+                            stack?.navigate('ResetCode', {
+                              userId: a.userId,
+                              fullName: a.fullName,
+                            }),
+                        },
+                      ]}
                     />
                   ) : null}
                 </View>
@@ -640,9 +784,120 @@ export function FamilyRolesScreen({
   );
 }
 
+// Danh sách mời mặc định chỉ hiện vài người đầu để bảng tài khoản bên dưới không bị đẩy quá xa (như web).
+const INVITE_PREVIEW = 5;
+
+/** UC-GEN-01: trưởng họ, quản trị sửa; chỉ quản trị xóa, và chỉ khi dòng họ không còn ai (BR-GEN-09). */
+function FamilyCard({ familyId, canDelete }: { familyId: string; canDelete: boolean }) {
+  const cache = useQueryClient();
+  const { setAdminFamilyId } = useSession();
+  const [editing, setEditing] = useState(false);
+  const [name, setName] = useState('');
+  const [description, setDescription] = useState('');
+  const family = useQuery({
+    queryKey: ['family', familyId],
+    queryFn: () => genealogyManageApi.family(familyId),
+  });
+  const save = useMutation({
+    mutationFn: () =>
+      genealogyManageApi.updateFamily(familyId, {
+        name: name.trim(),
+        description: description.trim() || undefined,
+      }),
+    onSuccess: async () => {
+      setEditing(false);
+      await Promise.all(
+        [['family', familyId], ['dashboard-families']].map((queryKey) =>
+          cache.invalidateQueries({ queryKey }),
+        ),
+      );
+    },
+  });
+  const remove = useMutation({
+    mutationFn: () => genealogyManageApi.deleteFamily(familyId),
+    onSuccess: async () => {
+      setAdminFamilyId(null);
+      await cache.invalidateQueries({ queryKey: ['dashboard-families'] });
+    },
+  });
+  const data = family.data;
+  if (family.isPending) return <Loading label="Đang tải thông tin dòng họ..." />;
+  if (family.isError || !data) {
+    return <ErrorPanel error={family.error} retry={() => family.refetch()} />;
+  }
+  if (editing) {
+    return (
+      <Card title="Sửa thông tin dòng họ">
+        <TextField label="Tên dòng họ" value={name} onChangeText={setName} maxLength={150} />
+        <TextArea label="Mô tả" value={description} onChangeText={setDescription} />
+        <ErrorText error={save.error} />
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          <Button
+            title="Lưu"
+            loading={save.isPending}
+            disabled={!name.trim()}
+            onPress={() => save.mutate()}
+          />
+          <Button title="Hủy" variant="secondary" onPress={() => setEditing(false)} />
+        </View>
+      </Card>
+    );
+  }
+  return (
+    <Card>
+      <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8 }}>
+        <View style={{ flex: 1, gap: 4 }}>
+          <Text style={[text.caption, { color: colors.textSecondary }]}>Dòng họ</Text>
+          <Text style={[text.sectionTitle, { color: colors.textPrimary }]}>{data.name}</Text>
+          <Text style={[text.body, { color: colors.textSecondary }]}>
+            {data.description || 'Chưa có mô tả.'}
+          </Text>
+        </View>
+        {canDelete ? (
+          <ActionMenu
+            label={`Thao tác khác với dòng họ ${data.name}`}
+            items={[
+              {
+                label: 'Xóa dòng họ',
+                danger: true,
+                onSelect: () =>
+                  confirmAction(
+                    'Xóa dòng họ?',
+                    `Dòng họ “${data.name}” sẽ bị xóa khỏi hệ thống. Chỉ xóa được khi gia phả không còn ai; muốn xóa thì gỡ hết thành viên trước.`,
+                    () => remove.mutate(),
+                    'Xóa dòng họ',
+                  ),
+              },
+            ]}
+          />
+        ) : null}
+      </View>
+      <Button
+        title="Sửa thông tin"
+        variant="secondary"
+        onPress={() => {
+          setName(data.name ?? '');
+          setDescription(data.description ?? '');
+          setEditing(true);
+        }}
+      />
+      <ErrorText error={remove.error} />
+    </Card>
+  );
+}
+
 /** SCRUM-137, 146, 147: phân công theo chi; chi chưa có trưởng chi hiện "Chưa có"; mời người chưa có tài khoản. */
 function BranchOverview({ familyId, stack }: { familyId: string; stack: Stack | undefined }) {
   const [q, setQ] = useState('');
+  const [showAllInvites, setShowAllInvites] = useState(false);
+  const cache = useQueryClient();
+  const removeBranch = useMutation({
+    mutationFn: (branchId: string) => genealogyManageApi.deleteBranch(branchId),
+    onSuccess: () =>
+      Promise.all(
+        ['branches', 'branch-heads'].map((key) => cache.invalidateQueries({ queryKey: [key] })),
+      ),
+  });
   const accounts = useQuery({
     queryKey: ['family-accounts', familyId, 'all'],
     queryFn: () => familyRolesApi.accounts(familyId, 0, 100),
@@ -676,7 +931,15 @@ function BranchOverview({ familyId, stack }: { familyId: string; stack: Stack | 
         placeholder="Ví dụ: Nguyễn Văn An"
       />
       {accounts.isPending || branches.isPending ? <Loading label="Đang tải..." /> : null}
-      <ErrorText error={accounts.error ?? branches.error ?? persons.error ?? branchHeads.error} />
+      <ErrorText
+        error={
+          accounts.error ??
+          branches.error ??
+          persons.error ??
+          branchHeads.error ??
+          removeBranch.error
+        }
+      />
       <Card title="Trưởng họ">
         <Text style={[text.body, { color: colors.textPrimary }]}>
           {heads.length ? heads.map((h) => h.fullName).join(', ') : 'Chưa có'}
@@ -730,18 +993,36 @@ function BranchOverview({ familyId, stack }: { familyId: string; stack: Stack | 
               </Text>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
                 <Button
-                  title="Sửa chi"
-                  variant="secondary"
-                  onPress={() =>
-                    stack?.navigate('BranchForm', { familyId, branchId: branch.id ?? undefined })
-                  }
-                />
-                <Button
                   title={head?.headPersonName ? 'Đổi trưởng chi' : 'Chọn trưởng chi'}
                   variant="secondary"
                   onPress={() =>
                     stack?.navigate('PickBranchHead', { familyId, branchId: branch.id ?? '' })
                   }
+                />
+                <ActionMenu
+                  label={`Thao tác với ${branch.name}`}
+                  items={[
+                    {
+                      label: 'Sửa chi',
+                      onSelect: () =>
+                        stack?.navigate('BranchForm', {
+                          familyId,
+                          branchId: branch.id ?? undefined,
+                        }),
+                    },
+                    {
+                      label: 'Xóa chi',
+                      danger: true,
+                      separated: true,
+                      onSelect: () =>
+                        confirmAction(
+                          `Xóa ${branch.name}?`,
+                          `${branch.name} sẽ bị xóa khỏi dòng họ. Chỉ xóa được chi không còn thành viên và không còn chi con (BR-GEN-09).`,
+                          () => removeBranch.mutate(branch.id ?? ''),
+                          'Xóa chi',
+                        ),
+                    },
+                  ]}
                 />
               </View>
             </View>
@@ -754,7 +1035,7 @@ function BranchOverview({ familyId, stack }: { familyId: string; stack: Stack | 
             Không có ai cần mời (người còn sống, từ 16 tuổi, chưa có tài khoản).
           </Text>
         ) : null}
-        {toInvite.map((p) => (
+        {(showAllInvites ? toInvite : toInvite.slice(0, INVITE_PREVIEW)).map((p) => (
           <View
             key={p.id}
             style={{
@@ -779,6 +1060,15 @@ function BranchOverview({ familyId, stack }: { familyId: string; stack: Stack | 
             />
           </View>
         ))}
+        {toInvite.length > INVITE_PREVIEW ? (
+          <Button
+            title={
+              showAllInvites ? 'Thu gọn' : `Xem thêm ${toInvite.length - INVITE_PREVIEW} người`
+            }
+            variant="secondary"
+            onPress={() => setShowAllInvites((v) => !v)}
+          />
+        ) : null}
       </Card>
     </>
   );

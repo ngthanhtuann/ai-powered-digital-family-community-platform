@@ -8,7 +8,7 @@ import type {
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import * as ImagePicker from 'expo-image-picker';
 import { useEffect, useState } from 'react';
-import { Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { AdminFamilyPicker } from '../components/AdminFamilyPicker';
 import {
   EmptyPanel,
@@ -18,6 +18,7 @@ import {
   toUploadAsset,
 } from '../components/community-ui';
 import {
+  ActionMenu,
   Checkbox,
   ErrorText,
   Pager,
@@ -32,7 +33,7 @@ import { announcementsApi, communityApi, type Announcement } from '../services/c
 import { eventManageApi, eventsApi, type Event, type Participant } from '../services/events';
 import { genealogyManageApi } from '../services/genealogy';
 import { heritageApi, heritageManageApi, type OutstandingMember } from '../services/heritage';
-import { useFamilyScope } from '../session/FamilyScope';
+import { useBranchScope, useFamilyScope } from '../session/FamilyScope';
 import { colors, text } from '../theme';
 
 type Stack = NativeStackNavigationProp<RootStackParamList>;
@@ -190,6 +191,7 @@ export function EventManagePanel({
 }) {
   const cache = useQueryClient();
   const scope = useFamilyScope();
+  const canScope = useBranchScope();
   const remove = useMutation({
     mutationFn: () => eventManageApi.remove(event.id),
     onSuccess: async () => {
@@ -197,7 +199,8 @@ export function EventManagePanel({
       onDeleted();
     },
   });
-  if (event.createdBy !== scope.userId && !scope.isAdmin) return null;
+  // Ẩn Sửa/Hủy với sự kiện ngoài phạm vi quản lý (BR-EVT-01) thay vì để bấm rồi bị 403.
+  if (event.createdBy !== scope.userId && !canScope(event.branchId)) return null;
   return (
     <View style={{ gap: 8 }}>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
@@ -211,7 +214,12 @@ export function EventManagePanel({
           variant="danger"
           loading={remove.isPending}
           onPress={() =>
-            confirmAction('Hủy sự kiện', 'Hủy sự kiện này?', () => remove.mutate(), 'Hủy sự kiện')
+            confirmAction(
+              'Hủy sự kiện?',
+              `Sự kiện “${event.title}” sẽ bị hủy.`,
+              () => remove.mutate(),
+              'Hủy sự kiện',
+            )
           }
         />
       </View>
@@ -224,18 +232,20 @@ export function EventManagePanel({
 export function AttendanceToggle({
   eventId,
   participant,
+  allowed,
 }: {
   eventId: string;
   participant: Participant;
+  /** Sự kiện trong phạm vi chi người dùng quản lý (useBranchScope). */
+  allowed: boolean;
 }) {
   const cache = useQueryClient();
-  const scope = useFamilyScope();
   const toggle = useMutation({
     mutationFn: (attended: boolean) =>
       eventManageApi.updateAttendance(eventId, participant.id, attended),
     onSuccess: () => cache.invalidateQueries({ queryKey: ['participants', eventId] }),
   });
-  if (!scope.isAdmin) return null;
+  if (!allowed) return null;
   return (
     <View>
       <Checkbox
@@ -279,6 +289,8 @@ export function AnnouncementsScreen({
 }: DrawerScreenProps<AppDrawerParamList, 'Announcements'>) {
   const stack = drawer.getParent<Stack>();
   const scope = useFamilyScope();
+  // Trưởng chi chỉ sửa/xóa thông báo của chi mình và chi con; thông báo chung cả họ thì ẩn nút (như web).
+  const canScope = useBranchScope();
   const query = useInfiniteQuery({
     queryKey: ['announcements', scope.familyParam ?? 'own'],
     initialPageParam: 0,
@@ -291,7 +303,7 @@ export function AnnouncementsScreen({
     <Screen>
       {scope.isSystemAdmin ? <AdminFamilyPicker /> : null}
       {scope.isAdmin && scope.familyId ? (
-        <Button title="Đăng thông báo" onPress={() => stack?.navigate('AnnouncementForm', {})} />
+        <Button title="+ Thông báo" onPress={() => stack?.navigate('AnnouncementForm', {})} />
       ) : null}
       {query.isPending && scope.familyId ? <Loading label="Đang tải thông báo..." /> : null}
       {query.isError ? <ErrorPanel error={query.error} retry={() => query.refetch()} /> : null}
@@ -303,8 +315,9 @@ export function AnnouncementsScreen({
           key={item.id}
           item={item}
           stack={stack}
-          canManage={scope.isAdmin}
-          canReport={!scope.isSystemAdmin}
+          canManage={scope.isAdmin && canScope(item.branchId)}
+          // Không báo cáo thông báo do chính mình đăng.
+          canReport={!scope.isSystemAdmin && item.createdBy !== scope.userId}
         />
       ))}
       {query.hasNextPage ? (
@@ -364,7 +377,12 @@ function AnnouncementCard({
             variant="danger"
             loading={remove.isPending}
             onPress={() =>
-              confirmAction('Xóa thông báo', 'Xóa thông báo này?', () => remove.mutate(), 'Xóa')
+              confirmAction(
+                'Xóa thông báo?',
+                `Thông báo “${item.title}” sẽ bị xóa khỏi bảng tin.`,
+                () => remove.mutate(),
+                'Xóa',
+              )
             }
           />
         </View>
@@ -767,49 +785,84 @@ export function OutstandingMembersScreen({
       {scope.isSystemAdmin ? <AdminFamilyPicker /> : null}
       {scope.isAdmin && scope.familyId ? (
         <Button
-          title="Thêm người tiêu biểu"
+          title="+ Thêm người tiêu biểu"
           onPress={() => stack?.navigate('OutstandingForm', {})}
         />
       ) : null}
       {list.isPending && scope.familyId ? <Loading /> : null}
       <ErrorText error={list.error ?? remove.error} />
       {list.isSuccess && list.data.items.length === 0 ? (
-        <EmptyPanel message="Chưa có người tiêu biểu." />
+        <Card>
+          <Text style={[text.sectionTitle, { color: colors.textPrimary }]}>
+            Chưa có người tiêu biểu
+          </Text>
+          <Text style={[text.body, { color: colors.textSecondary }]}>
+            Ghi nhận những người con có đóng góp, thành tích nổi bật của dòng họ.
+          </Text>
+          {scope.isAdmin && scope.familyId ? (
+            <Button
+              title="+ Thêm người đầu tiên"
+              variant="secondary"
+              onPress={() => stack?.navigate('OutstandingForm', {})}
+            />
+          ) : null}
+        </Card>
       ) : null}
       {list.data?.items.map((m: OutstandingMember) => (
         <Card key={m.id}>
-          <Text style={[text.label, { color: colors.textPrimary }]}>{m.fullName}</Text>
-          <Text style={[text.body, { color: colors.textPrimary }]}>{m.achievement}</Text>
-          <Text style={[text.caption, { color: colors.textSecondary }]}>
-            Thứ tự hiển thị: {m.displayOrder}
-          </Text>
-          <Button
-            title="Xem hồ sơ"
-            variant="secondary"
-            onPress={() => stack?.navigate('PersonDetail', { personId: m.personId })}
-          />
-          {scope.isAdmin ? (
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-              <Button
-                title="Sửa"
-                variant="secondary"
-                onPress={() => stack?.navigate('OutstandingForm', { memberId: m.id })}
-              />
-              <Button
-                title="Xóa"
-                variant="danger"
-                loading={remove.isPending && remove.variables === m.id}
-                onPress={() =>
-                  confirmAction(
-                    'Xóa người tiêu biểu',
-                    `Bỏ ${m.fullName} khỏi danh sách tiêu biểu?`,
-                    () => remove.mutate(m.id),
-                    'Xóa',
-                  )
-                }
-              />
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+            {/* API người tiêu biểu không có ảnh: dùng chữ cái đầu của tên như web. */}
+            <View
+              accessible={false}
+              style={{
+                width: 48,
+                height: 48,
+                borderRadius: 24,
+                alignItems: 'center',
+                justifyContent: 'center',
+                backgroundColor: colors.primary,
+              }}
+            >
+              <Text style={[text.sectionTitle, { color: colors.secondary }]}>
+                {(m.fullName ?? '?').trim().split(/\s+/).pop()?.charAt(0).toUpperCase()}
+              </Text>
             </View>
-          ) : null}
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`Xem hồ sơ ${m.fullName}`}
+              onPress={() => stack?.navigate('PersonDetail', { personId: m.personId })}
+              style={{ flex: 1, minHeight: 44, justifyContent: 'center' }}
+            >
+              <Text style={[text.sectionTitle, { color: colors.textPrimary }]}>{m.fullName}</Text>
+              <Text style={[text.caption, { color: colors.textSecondary }]}>
+                Thứ tự hiển thị: {m.displayOrder}
+              </Text>
+            </Pressable>
+            {scope.isAdmin ? (
+              <ActionMenu
+                label={`Thao tác với ${m.fullName}`}
+                items={[
+                  {
+                    label: 'Sửa thành tích và thứ tự',
+                    onSelect: () => stack?.navigate('OutstandingForm', { memberId: m.id }),
+                  },
+                  {
+                    label: 'Bỏ khỏi danh sách',
+                    danger: true,
+                    separated: true,
+                    onSelect: () =>
+                      confirmAction(
+                        'Bỏ khỏi danh sách người tiêu biểu?',
+                        `${m.fullName} sẽ không còn trong danh sách người tiêu biểu. Hồ sơ trong gia phả vẫn giữ nguyên.`,
+                        () => remove.mutate(m.id),
+                        'Bỏ khỏi danh sách',
+                      ),
+                  },
+                ]}
+              />
+            ) : null}
+          </View>
+          <Text style={[text.body, { color: colors.textPrimary }]}>{m.achievement}</Text>
         </Card>
       ))}
       <Pager page={page} total={list.data?.meta.total ?? 0} pageSize={20} onChange={setPage} />

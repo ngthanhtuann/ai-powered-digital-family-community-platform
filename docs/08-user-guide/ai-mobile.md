@@ -55,7 +55,7 @@ Trên Web có thể tóm tắt bài đăng, câu chuyện và tài liệu theo q
 
 ### 2.5. Gợi ý nội dung liên quan
 
-Trên Web, mở **Bảng tin**, dưới bài đăng chọn **⋯ Tóm tắt AI, nội dung liên quan**. Khối **Có thể bạn quan tâm** hiện các kết quả gần nghĩa trong phạm vi gia đình/chi được phép xem; chọn kết quả để mở nội dung. Nếu danh sách rỗng, có thể chưa có nội dung đủ liên quan.
+Trên Web, mở **Bảng tin**, dưới bài đăng chọn nút **Tóm tắt AI** (cạnh **Bình luận**). Khối **Có thể bạn quan tâm** hiện các kết quả gần nghĩa trong phạm vi gia đình/chi được phép xem; chọn kết quả để mở nội dung. Nếu danh sách rỗng, có thể chưa có nội dung đủ liên quan.
 
 **Mobile chưa có khối gợi ý liên quan.** Dùng menu **Tìm kiếm** để chủ động tìm nội dung tương tự. Trang chi tiết thành viên trên Web hiện chưa có khối gợi ý; gợi ý hiện được mở từ bài đăng trong Bảng tin.
 
@@ -142,7 +142,7 @@ Từ trang chi tiết hoặc một số màn hình, nút **Trợ lý AI** nổi 
 | Hỏi đáp gia phả | Menu **Trợ lý AI** | Hỏi dữ kiện có trong nguồn gia đình; có citation |
 | Giải thích quan hệ | **Tra cứu xưng hô** → chọn hai người → **Giải thích bằng AI** | Chỉ diễn giải quan hệ được thuật toán hỗ trợ |
 | Tóm tắt | Mở kết quả bài viết/câu chuyện → **Tóm tắt bằng AI** | Mobile hiện hỗ trợ POST và STORY; tài liệu và loại khác xem trên Web |
-| Gợi ý liên quan | Chưa có trên Mobile | Dùng Bảng tin trên Web (⋯ Tóm tắt AI, nội dung liên quan) |
+| Gợi ý liên quan | Chưa có trên Mobile | Dùng Bảng tin trên Web (nút Tóm tắt AI dưới bài đăng) |
 
 ## 6. Lỗi thường gặp
 

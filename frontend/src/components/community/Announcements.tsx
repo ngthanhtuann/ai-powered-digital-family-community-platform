@@ -4,8 +4,11 @@ import { useState } from 'react';
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Button } from '@/components/ui/Button';
 import { announcementsApi, type Announcement } from '@/services/community/announcements';
+import { useBranchScope } from '@/components/heritage/HeritageAccess';
 import { communityApi } from '@/services/community/posts';
-import { formatDateTime } from '@/lib/datetime';
+import { formatDateTime, formatRelative } from '@/lib/datetime';
+import { Modal } from '@/components/ui/Modal';
+import { useConfirm } from '@/components/ui/ConfirmDialog';
 
 const inputClass =
   'min-w-0 w-full rounded-control border border-border-strong bg-surface-muted px-3 py-2 text-body';
@@ -14,10 +17,12 @@ function AnnouncementCard({
   item,
   canManage,
   canReport,
+  userId,
 }: {
   item: Announcement;
   canManage: boolean;
   canReport: boolean;
+  userId?: string;
 }) {
   const cache = useQueryClient();
   const [editing, setEditing] = useState(false);
@@ -45,6 +50,7 @@ function AnnouncementCard({
       setReason('');
     },
   });
+  const [confirm, confirmDialog] = useConfirm();
   return (
     <article className="min-w-0 space-y-2 rounded-card border border-border bg-surface p-4">
       <div className="flex min-w-0 flex-wrap items-center gap-2">
@@ -56,8 +62,8 @@ function AnnouncementCard({
         <h3 className="min-w-0 break-words font-semibold">{item.title}</h3>
       </div>
       <p className="whitespace-pre-wrap break-words">{item.content}</p>
-      <p className="text-caption text-text-secondary">
-        {formatDateTime(item.createdAt)}
+      <p className="text-caption text-text-secondary" title={formatDateTime(item.createdAt)}>
+        {formatRelative(item.createdAt)}
       </p>
       {canManage && (
         <div className="flex flex-wrap gap-2">
@@ -68,8 +74,8 @@ function AnnouncementCard({
             variant="danger"
             fullWidth={false}
             loading={remove.isPending}
-            onClick={() => {
-              if (window.confirm('Xóa thông báo này?')) remove.mutate();
+            onClick={async () => {
+              if (await confirm({ title: 'Xóa thông báo?', message: `Thông báo “${item.title}” sẽ bị xóa khỏi bảng tin.`, confirmText: 'Xóa', danger: true })) remove.mutate();
             }}
           >
             Xóa
@@ -114,7 +120,8 @@ function AnnouncementCard({
           </Button>
         </form>
       )}
-      {canReport && (
+      {/* Không báo cáo thông báo do chính mình đăng. */}
+      {canReport && item.createdBy !== userId && (
         <button
           type="button"
           className="min-h-11 text-body underline"
@@ -159,6 +166,7 @@ function AnnouncementCard({
           Đã gửi báo cáo.
         </p>
       )}
+      {confirmDialog}
     </article>
   );
 }
@@ -169,16 +177,21 @@ export function Announcements({
   branchId,
   canManage,
   canReport,
+  userId,
 }: {
   familyId?: string;
   branchId?: string;
   canManage: boolean;
   canReport: boolean;
+  userId?: string;
 }) {
   const cache = useQueryClient();
+  // Trưởng chi chỉ sửa/xóa thông báo của chi mình và chi con; ẩn nút ở thông báo chung cả họ.
+  const canScope = useBranchScope();
   const [title, setTitle] = useState('');
   const [content, setContent] = useState('');
   const [pinned, setPinned] = useState(true);
+  const [composing, setComposing] = useState(false);
   const query = useInfiniteQuery({
     queryKey: ['announcements', familyId ?? 'own'],
     initialPageParam: 0,
@@ -195,16 +208,21 @@ export function Announcements({
     onSuccess: async () => {
       setTitle('');
       setContent('');
+      setComposing(false);
       await cache.invalidateQueries({ queryKey: ['announcements'] });
     },
   });
   const items = query.data?.pages.flatMap((page) => page.items) ?? [];
   return (
     <section aria-label="Thông báo gia đình" className="space-y-3">
-      <h2 className="text-section-title">Thông báo gia đình</h2>
-      {canManage && (
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-section-title">Thông báo gia đình</h2>
+        {canManage && <Button variant="secondary" fullWidth={false} onClick={() => setComposing(true)}>+ Thông báo</Button>}
+      </div>
+      {canManage && composing && (
+        <Modal open title="Tạo thông báo gia đình" onClose={() => { if (!create.isPending) setComposing(false); }}>
         <form
-          className="space-y-2 rounded-card border border-border bg-surface p-4"
+          className="space-y-2"
           onSubmit={(e) => {
             e.preventDefault();
             create.mutate();
@@ -250,6 +268,7 @@ export function Announcements({
             </p>
           )}
         </form>
+        </Modal>
       )}
       {query.isPending && <p>Đang tải thông báo...</p>}
       {query.isError && (
@@ -259,7 +278,7 @@ export function Announcements({
         </div>
       )}
       {items.map((item) => (
-        <AnnouncementCard key={item.id} item={item} canManage={canManage} canReport={canReport} />
+        <AnnouncementCard key={item.id} item={item} canManage={canManage && canScope(item.branchId)} canReport={canReport} userId={userId} />
       ))}
       {!query.isPending && !query.isError && items.length === 0 && (
         <p className="text-body text-text-secondary">Chưa có thông báo gia đình.</p>

@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { getMyMembership } from '@/services/auth';
 import { joinRequestsApi } from '@/services/join-requests';
+import { useConfirm } from '@/components/ui/ConfirmDialog';
 
 const errorText = (error: unknown) => (error instanceof Error ? error.message : 'Có lỗi xảy ra, vui lòng thử lại.');
 
@@ -31,6 +32,7 @@ export default function PendingApprovalPage() {
     onSuccess: async () => { await cache.invalidateQueries({ queryKey: ['my-membership'] }); },
   });
 
+  const [confirm, confirmDialog] = useConfirm();
   return (
     <>
     <h1 className="sr-only">{data?.status === 'REJECTED' ? 'Yêu cầu bị từ chối' : 'Tài khoản đang chờ duyệt'}</h1>
@@ -52,7 +54,7 @@ export default function PendingApprovalPage() {
             <Button fullWidth={false} variant="secondary" onClick={() => membership.refetch()}
               loading={membership.isFetching}>Kiểm tra lại</Button>
             <Button fullWidth={false} variant="danger" loading={cancel.isPending} disabled={!data.joinRequestId}
-              onClick={() => { if (window.confirm('Hủy yêu cầu tham gia này?')) cancel.mutate(); }}>
+              onClick={async () => { if (await confirm({ title: 'Hủy yêu cầu tham gia?', message: 'Yêu cầu đang chờ duyệt sẽ bị hủy. Bạn có thể gửi yêu cầu mới sau.', confirmText: 'Hủy yêu cầu', danger: true })) cancel.mutate(); }}>
               Hủy yêu cầu
             </Button>
           </div>
@@ -68,6 +70,7 @@ export default function PendingApprovalPage() {
         </div>
       )}
     </Card>
+      {confirmDialog}
     </>
   );
 }

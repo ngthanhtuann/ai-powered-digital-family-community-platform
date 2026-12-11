@@ -2,13 +2,14 @@
 
 import { useRef, useState } from 'react';
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { ProtectedImage } from '@/components/community/ProtectedPostImages';
+import { MediaTile } from '@/components/community/ProtectedPostImages';
 import { Button } from '@/components/ui/Button';
 import { eventsApi } from '@/services/events/events';
 
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 
-export function EventGallery({ eventId }: { eventId: string }) {
+/** canDelete: người quản lý sự kiện (người tạo, quản trị trong phạm vi) được xóa ảnh của người khác (BR-COM-10). */
+export function EventGallery({ eventId, canDelete = false }: { eventId: string; canDelete?: boolean }) {
   const cache = useQueryClient();
   const [file, setFile] = useState<File | null>(null);
   const input = useRef<HTMLInputElement>(null);
@@ -80,7 +81,8 @@ export function EventGallery({ eventId }: { eventId: string }) {
       )}
       <div className="grid grid-cols-2 gap-2 md:grid-cols-3">
         {media.map((item) => (
-          <ProtectedImage key={item.id} media={item} />
+          <MediaTile key={item.id} media={item} canDelete={canDelete}
+            onDeleted={() => cache.invalidateQueries({ queryKey: ['event-media', eventId] })} />
         ))}
       </div>
       {query.hasNextPage && (

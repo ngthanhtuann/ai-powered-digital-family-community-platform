@@ -14,11 +14,12 @@ public final class EventDto {
 
     public enum RsvpStatus { GOING, NOT_GOING, MAYBE }
 
-    public record CreateEvent(@NotBlank @Size(max = 255) String title,
-                              @Size(max = 5000) String description,
-                              @NotNull OffsetDateTime startAt,
+    public record CreateEvent(@NotBlank(message = "Tên sự kiện không được để trống")
+                              @Size(max = 255, message = "Tên sự kiện tối đa 255 ký tự") String title,
+                              @Size(max = 5000, message = "Mô tả tối đa 5000 ký tự") String description,
+                              @NotNull(message = "Thiếu thời gian bắt đầu") OffsetDateTime startAt,
                               OffsetDateTime endAt,
-                              @Size(max = 255) String location,
+                              @Size(max = 255, message = "Địa điểm tối đa 255 ký tự") String location,
                               UUID branchId) {}
 
     /** PATCH phân biệt trường không gửi với trường được gửi null. */
@@ -51,9 +52,9 @@ public final class EventDto {
         @JsonSetter("branchId") public void setBranchId(UUID v) { branchId = v; branchSet = true; }
     }
 
-    public record RsvpRequest(@NotNull RsvpStatus rsvpStatus) {}
-    public record AttendanceRequest(@NotNull Boolean attended) {}
-    public record ParticipantRequest(@NotNull UUID userId, RsvpStatus rsvpStatus) {}
+    public record RsvpRequest(@NotNull(message = "Thiếu lựa chọn tham dự") RsvpStatus rsvpStatus) {}
+    public record AttendanceRequest(@NotNull(message = "Thiếu trạng thái điểm danh") Boolean attended) {}
+    public record ParticipantRequest(@NotNull(message = "Thiếu người tham dự") UUID userId, RsvpStatus rsvpStatus) {}
 
     public record RsvpCounts(long going, long notGoing, long maybe) {}
 

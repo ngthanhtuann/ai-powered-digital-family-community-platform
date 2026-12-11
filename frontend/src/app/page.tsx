@@ -81,12 +81,12 @@ export default function HomePage() {
           </section>
 
           <div className="grid gap-5 lg:grid-cols-2">
-            <Card title="Cây gia phả" description="Người gần bạn nhất trong cây"
+            <Card className="min-w-0" title="Cây gia phả" description="Người gần bạn nhất trong cây"
               actions={<ActionLink href="/tree" icon={Maximize2}>Xem đầy đủ</ActionLink>}>
               <TreePreview query={tree} />
             </Card>
 
-            <section aria-labelledby="home-relationship" className="overflow-hidden rounded-card bg-surface shadow-overlay">
+            <section aria-labelledby="home-relationship" className="self-start overflow-hidden rounded-card bg-surface shadow-overlay">
               <div className="flex items-center justify-between gap-3 bg-primary px-5 py-4">
                 <div className="min-w-0">
                   <h2 id="home-relationship" className="flex items-center gap-2 text-label text-cream-on-dark">
@@ -220,7 +220,7 @@ function genderTone(gender?: string | null) {
 }
 
 function TreePreview({ query }: { query: Loadable & { data?: TreeData } }) {
-  const { root, spouse, children } = useMemo(() => {
+  const { root, spouse, children, hidden } = useMemo(() => {
     const nodes = query.data?.nodes ?? [];
     const edges = query.data?.edges ?? [];
     const byId = new Map(nodes.map((n) => [n.id, n]));
@@ -228,8 +228,9 @@ function TreePreview({ query }: { query: Loadable & { data?: TreeData } }) {
     const spouseEdge = edges.find((e) => e.type === 'MARRIAGE' && (e.source === rootNode?.id || e.target === rootNode?.id));
     const spouseId = spouseEdge && (spouseEdge.source === rootNode?.id ? spouseEdge.target : spouseEdge.source);
     const kids = edges.filter((e) => e.type === 'PARENT_CHILD' && e.source === rootNode?.id)
-      .map((e) => byId.get(e.target)).filter((n): n is TreeNode => Boolean(n)).slice(0, 3);
-    return { root: rootNode, spouse: spouseId ? byId.get(spouseId) : undefined, children: kids };
+      .map((e) => byId.get(e.target)).filter((n): n is TreeNode => Boolean(n));
+    // Hiện tối đa 3 con cho vừa màn 360px; số con còn lại ghi rõ và dẫn sang cây đầy đủ.
+    return { root: rootNode, spouse: spouseId ? byId.get(spouseId) : undefined, children: kids.slice(0, 3), hidden: Math.max(0, kids.length - 3) };
   }, [query.data]);
 
   return (
@@ -255,6 +256,11 @@ function TreePreview({ query }: { query: Loadable & { data?: TreeData } }) {
                 </div>
               ))}
             </div>
+            {hidden > 0 && (
+              <Link href="/tree" className="mx-auto mt-3 flex min-h-11 w-fit items-center rounded-full border border-secondary bg-surface px-4 text-label hover:bg-surface-muted">
+                và {hidden} người con khác, xem cây đầy đủ
+              </Link>
+            )}
           </>
         )}
       </figure>
@@ -269,7 +275,7 @@ function TreePreview({ query }: { query: Loadable & { data?: TreeData } }) {
 
 function TreePerson({ node, big = false, child = false }: { node: TreeNode; big?: boolean; child?: boolean }) {
   return (
-    <div className="flex w-24 flex-col items-center gap-1 text-center md:w-28">
+    <div className="flex w-20 flex-col items-center gap-1 break-words text-center md:w-28">
       {child && <span aria-hidden="true" className="-mb-1 h-4 w-0.5 bg-secondary" />}
       <Initial name={node.fullName ?? ''} size={big ? 'h-12 w-12' : 'h-10 w-10'}
         className={child ? 'bg-accent-green text-surface' : genderTone(node.gender)} />

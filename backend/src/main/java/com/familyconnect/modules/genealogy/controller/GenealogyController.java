@@ -126,10 +126,11 @@ public class GenealogyController {
     public ListResponse<PersonData> listPersons(@PathVariable UUID familyId,
                                                 @RequestParam(required = false) String q,
                                                 @RequestParam(required = false) UUID branchId,
+                                                @RequestParam(required = false) Boolean isDeceased,
                                                 @RequestParam(defaultValue = "0") int page,
                                                 @RequestParam(defaultValue = "20") int size,
                                                 @RequestParam(defaultValue = "createdAt,desc") String sort) {
-        return personService.list(familyId, q, branchId, page, size, sort);
+        return personService.list(familyId, q, branchId, isDeceased, page, size, sort);
     }
 
     @PostMapping("/families/{familyId}/persons")

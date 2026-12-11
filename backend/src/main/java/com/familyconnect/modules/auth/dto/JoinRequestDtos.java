@@ -17,13 +17,15 @@ public final class JoinRequestDtos {
     }
 
     /** Schema JoinRequestCreateRequest: code là mã gia đình hoặc mã chi (BR-AUTH-09). */
-    public record CreateRequest(@NotNull UUID code, @Size(max = 255) String message) {
+    public record CreateRequest(@NotNull(message = "Thiếu mã gia đình hoặc mã chi") UUID code,
+                                @Size(max = 255, message = "Lời nhắn tối đa 255 ký tự") String message) {
     }
 
     public enum Decision { APPROVED, REJECTED }
 
     /** Schema JoinRequestReviewRequest. */
-    public record ReviewRequest(@NotNull Decision status, @Size(max = 255) String rejectReason, UUID personId,
+    public record ReviewRequest(@NotNull(message = "Thiếu quyết định duyệt") Decision status,
+                                @Size(max = 255, message = "Lý do từ chối tối đa 255 ký tự") String rejectReason, UUID personId,
                                 UUID branchId) {
     }
 

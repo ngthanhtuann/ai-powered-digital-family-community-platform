@@ -59,7 +59,7 @@ export default function HeritageDocumentsArchivePage() {
 
   return (
     <HeritagePage>
-      <HeritageHeader />
+      <HeritageHeader title="Kho lưu trữ số" />
       <div className="mt-6">
         <AccessState
           loading={access.membership.isLoading || access.profile.isLoading}
@@ -74,7 +74,7 @@ export default function HeritageDocumentsArchivePage() {
       <section className="mt-8">
         <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
           <div>
-            <h2 className="text-section-title">Kho lưu trữ số</h2>
+            <h2 className="text-section-title">Tài liệu</h2>
             <p className="mt-1 text-caption text-text-secondary">
               Tài liệu và tư liệu số của gia đình, được phân loại để dễ tìm.
             </p>
@@ -153,18 +153,18 @@ export default function HeritageDocumentsArchivePage() {
         {documents.data && documents.data.meta.total > 0 && (
           <div className="mt-5 flex items-center justify-between gap-3">
             <Button
-              className="w-auto"
+              fullWidth={false}
               variant="secondary"
               disabled={page === 0 || documents.isFetching}
               onClick={() => setPage((current) => current - 1)}
             >
               Trước
             </Button>
-            <span className="text-caption text-text-secondary">
+            <span className="whitespace-nowrap text-caption text-text-secondary">
               Trang {page + 1} · {documents.data.meta.total} tài liệu
             </span>
             <Button
-              className="w-auto"
+              fullWidth={false}
               variant="secondary"
               disabled={
                 (page + 1) * documents.data.meta.size >= documents.data.meta.total ||

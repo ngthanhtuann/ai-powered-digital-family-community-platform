@@ -170,3 +170,34 @@ export function hasBothParents(graph: Graph, id: string): boolean {
   );
   return genders.includes('MALE') && genders.includes('FEMALE');
 }
+
+/**
+ * Chế độ "Theo một người" (như personView của web): tổ tiên `up` đời, anh chị em, con cháu `down` đời.
+ * Trả về theo độ lệch đời so với người ở giữa (âm là đời trên); vợ/chồng hiện kèm trong từng ô nên không tách riêng.
+ */
+export function personLevels(graph: Graph, centerId: string, up: number, down: number) {
+  const levels = new Map<number, string[]>();
+  const seen = new Set<string>();
+  const put = (offset: number, ids: string[]) => {
+    const fresh = ids.filter((id) => graph.nodes.has(id) && !seen.has(id));
+    fresh.forEach((id) => seen.add(id));
+    if (fresh.length) levels.set(offset, [...(levels.get(offset) ?? []), ...fresh]);
+    return fresh;
+  };
+  const parentsOf = (id: string) => (graph.parents.get(id) ?? []).map((e) => e.source as string);
+  const kidsOf = (id: string) =>
+    (graph.children.get(id) ?? [])
+      .map((e) => e.target as string)
+      .sort((a, b) => birthOrder(graph, a, b));
+  put(0, [centerId]);
+  let level = [centerId];
+  for (let i = 1; i <= up; i++) {
+    level = put(-i, level.flatMap(parentsOf));
+  }
+  if (up > 0) put(0, parentsOf(centerId).flatMap(kidsOf));
+  level = [centerId];
+  for (let i = 1; i <= down; i++) {
+    level = put(i, level.flatMap(kidsOf));
+  }
+  return [...levels.entries()].sort(([a], [b]) => a - b);
+}

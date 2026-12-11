@@ -108,6 +108,11 @@ public class ModulePlatformAdapter implements CommunityPlatformPort {
     }
 
     @Override
+    public boolean isSystemAdmin(UUID userId) {
+        return membershipQuery.getMembership(userId).role() == EffectiveRole.SYSTEM_ADMIN;
+    }
+
+    @Override
     public Map<UUID, String> authorNames(Collection<UUID> userIds) {
         Map<UUID, String> found = userDirectory.getFullNames(userIds);
         Map<UUID, String> names = new HashMap<>();

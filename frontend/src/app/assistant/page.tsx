@@ -5,7 +5,7 @@ import type { FormEvent, KeyboardEvent } from 'react';
 import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
 import {
-  ArrowUp, Bot, ChevronRight, CircleAlert, FileText, History, LoaderCircle, Plus, Sparkles, UserRound,
+  ArrowUp, Bot, Check, ChevronRight, CircleAlert, Copy, FileText, History, LoaderCircle, Plus, Sparkles, UserRound,
 } from 'lucide-react';
 import { useHeritageAccess } from '@/components/heritage/HeritageAccess';
 import { ApiError } from '@/lib/api';
@@ -38,6 +38,23 @@ function sourceHref(source: AiSource) {
     case 'EVENT': return '/events';
     case 'POST': return '/community';
   }
+}
+
+/** Sao chép câu trả lời; báo "Đã chép" 2 giây (học từ vercel/chatbot message-actions). */
+function CopyButton({ text }: { text: string }) {
+  const [state, setState] = useState<'idle' | 'done' | 'error'>('idle');
+  useEffect(() => {
+    if (state === 'idle') return undefined;
+    const timer = setTimeout(() => setState('idle'), 2000);
+    return () => clearTimeout(timer);
+  }, [state]);
+  return (
+    <button type="button" onClick={() => navigator.clipboard.writeText(text).then(() => setState('done'), () => setState('error'))}
+      className="mt-3 inline-flex min-h-9 items-center gap-1.5 rounded-control border border-border px-3 text-caption text-text-secondary hover:bg-surface focus-visible:outline-2 focus-visible:outline-info">
+      {state === 'done' ? <Check size={14} /> : <Copy size={14} />}
+      <span aria-live="polite">{state === 'done' ? 'Đã chép' : state === 'error' ? 'Không chép được' : 'Sao chép'}</span>
+    </button>
+  );
 }
 
 /** Câu báo lỗi theo mã lỗi của API (ai.yaml): RATE_001 429, AI_001 503, AI_002 tính năng đang tắt. */
@@ -74,6 +91,12 @@ export default function AssistantPage() {
   const inputRef = useRef<HTMLTextAreaElement>(null);
   // Tăng khi bấm "Cuộc trò chuyện mới" để bỏ qua câu trả lời của cuộc cũ còn đang chờ.
   const conversationVersion = useRef(0);
+
+  // Mở từ hồ sơ ("Hỏi trợ lý AI về người này", ?q=): điền sẵn câu hỏi để người dùng xem lại rồi tự gửi.
+  useEffect(() => {
+    const preset = new URLSearchParams(window.location.search).get('q');
+    if (preset) setQuestion(preset.slice(0, 4000));
+  }, []);
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
@@ -242,6 +265,7 @@ export default function AssistantPage() {
                       </div>
                     </div>
                   )}
+                  {!message.failed && <CopyButton text={message.content} />}
                   {message.failed && (
                     <div className="mt-3 flex flex-wrap items-center gap-2 text-caption text-error">
                       <CircleAlert size={15} />{error}

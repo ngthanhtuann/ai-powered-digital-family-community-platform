@@ -6,11 +6,17 @@ import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-q
 import { AccessState, useHeritageAccess } from '@/components/heritage/HeritageAccess';
 import { HeritageHeader, HeritagePage } from '@/components/heritage/HeritageHeader';
 import { Button } from '@/components/ui/Button';
+import { Modal } from '@/components/ui/Modal';
 import { TextField } from '@/components/ui/TextField';
 import { ApiError } from '@/lib/api';
 import { heritageApi, type HeritagePhoto } from '@/services/heritage';
+import { communityApi } from '@/services/community/posts';
 import { formatDate } from '@/lib/datetime';
 import { AdminFamilyPicker, useAdminFamily } from '@/components/admin/AdminFamilyPicker';
+
+const LIGHTBOX_BUTTON = 'min-h-11 rounded-control border border-cream-on-dark/40 px-3 text-label';
+const LIGHTBOX_ARROW =
+  'absolute top-1/2 flex size-11 -translate-y-1/2 items-center justify-center rounded-full bg-primary/70 text-[28px] leading-none text-cream-on-dark hover:bg-primary';
 
 function ProtectedPhoto({ photo, className }: { photo: HeritagePhoto; className: string }) {
   const [src, setSrc] = useState('');
@@ -74,6 +80,8 @@ export default function HeritagePhotosPage() {
   const [uploadError, setUploadError] = useState('');
   const [selected, setSelected] = useState<string | null>(null);
   const [slideshow, setSlideshow] = useState(false);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [uploadOpen, setUploadOpen] = useState(false);
   const familyId = access.isSystemAdmin ? adminFamily.trim() : (access.familyId ?? '');
   const enabled = access.isReady && Boolean(familyId);
 
@@ -106,8 +114,28 @@ export default function HeritagePhotosPage() {
       setSelected(targetMediaId);
     }
   }, [items, targetMediaId]);
+  const closeUpload = () => {
+    setUploadOpen(false);
+    setUploadError('');
+  };
   const selectedIndex = items.findIndex((photo) => photo.mediaId === selected);
   const activePhoto = selectedIndex >= 0 ? items[selectedIndex] : null;
+  const navigable = items.length > 1 && !targetMediaId;
+  // BR-COM-10: ảnh HERITAGE do người tải lên, BRANCH_ADMIN, SYSTEM_ADMIN xóa; ảnh đang gắn tài liệu lịch sử trả 409 CONFLICT_001.
+  const removePhoto = useMutation({
+    mutationFn: (mediaId: string) => communityApi.deleteMedia(mediaId),
+    onSuccess: async () => {
+      setConfirmingDelete(false);
+      setSelected(null);
+      await queryClient.invalidateQueries({ queryKey: ['heritage-photos', familyId] });
+    },
+  });
+  // Đổi ảnh đang xem thì bỏ bước xác nhận xóa và lỗi cũ.
+  const resetRemove = removePhoto.reset;
+  useEffect(() => {
+    setConfirmingDelete(false);
+    resetRemove();
+  }, [selected, resetRemove]);
   // Hộp xem ảnh là <dialog> mở bằng showModal(): trình duyệt tự chuyển và giữ tiêu điểm bên trong, Escape đóng.
   const lightbox = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -169,7 +197,7 @@ export default function HeritagePhotosPage() {
 
   return (
     <HeritagePage>
-      <HeritageHeader />
+      <HeritageHeader title="Thư viện ảnh" />
       <div className="mt-6">
         <AccessState
           loading={access.membership.isLoading || access.profile.isLoading}
@@ -181,81 +209,20 @@ export default function HeritagePhotosPage() {
           <AdminFamilyPicker />
         </div>
       )}
-      {enabled && (
-        <section className="mt-8 rounded-card border border-border bg-surface p-5 shadow-card">
-          <h2 className="text-section-title">Thêm ảnh vào thư viện</h2>
-          <p className="mt-1 text-caption text-text-secondary">JPG, PNG hoặc WebP, tối đa 5 MB.</p>
-          <form
-            className="mt-4 flex flex-col gap-3 md:flex-row md:items-end"
-            onSubmit={(event) => {
-              event.preventDefault();
-              const form = event.currentTarget;
-              const input = form.elements.namedItem('photo') as HTMLInputElement | null;
-              const file = input?.files?.[0];
-              setUploadError('');
-              if (!file) {
-                setUploadError('Vui lòng chọn ảnh cần tải lên.');
-                return;
-              }
-              if (
-                !['image/jpeg', 'image/png', 'image/webp'].includes(file.type) ||
-                file.size > 5 * 1024 * 1024
-              ) {
-                setUploadError('Ảnh phải có định dạng JPG, PNG hoặc WebP và không vượt quá 5 MB.');
-                return;
-              }
-              upload.mutate(
-                { file, photoCaption: caption },
-                {
-                  onSuccess: () => {
-                    form.reset();
-                  },
-                },
-              );
-            }}
-          >
-            <label className="flex flex-1 flex-col gap-1.5 text-label">
-              Chọn ảnh
-              <input
-                name="photo"
-                type="file"
-                accept="image/jpeg,image/png,image/webp"
-                className="rounded-control border border-border-strong bg-surface-muted px-3 py-2 text-body"
-              />
-            </label>
-            <div className="flex-1">
-              <TextField
-                label="Chú thích"
-                value={caption}
-                onChange={(event) => setCaption(event.target.value)}
-                maxLength={255}
-                placeholder="Mô tả ảnh để dễ tìm kiếm"
-              />
-            </div>
-            <Button className="md:w-auto" type="submit" disabled={upload.isPending}>
-              {upload.isPending ? 'Đang tải...' : 'Tải ảnh lên'}
-            </Button>
-          </form>
-          {uploadError && (
-            <p role="alert" className="mt-3 text-body text-error">
-              {uploadError}
-            </p>
-          )}
-        </section>
-      )}
-
       <section className="mt-8">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h2 className="text-section-title">Thư viện ảnh</h2>
+            <h2 className="text-section-title">Ảnh đã lưu</h2>
             <p className="mt-1 text-caption text-text-secondary">
-              Ảnh gia đình được lưu riêng; ảnh đã gắn với tài liệu sẽ hiển thị trong kho lưu trữ.
+              {items.length > 0
+                ? `${photos.data?.pages[0]?.meta.total ?? items.length} ảnh · bấm ảnh để xem lớn`
+                : 'Ảnh gia đình được lưu riêng; ảnh đã gắn với tài liệu sẽ hiển thị trong kho lưu trữ.'}
             </p>
           </div>
-          {items.length > 0 && (
-            <span className="text-caption text-text-secondary">
-              {photos.data?.pages[0]?.meta.total ?? items.length} ảnh
-            </span>
+          {enabled && (
+            <Button className="md:w-auto" onClick={() => setUploadOpen(true)}>
+              ＋ Thêm ảnh
+            </Button>
           )}
         </div>
         {dataError && (
@@ -274,20 +241,28 @@ export default function HeritagePhotosPage() {
           <p className="mt-4 text-body text-text-secondary">Đang tải ảnh...</p>
         )}
         {enabled && !photos.isLoading && items.length === 0 && !dataError && (
-          <p className="mt-4 rounded-card border border-dashed border-border-strong p-5 text-body text-text-secondary">
-            Chưa có ảnh trong thư viện.
-          </p>
+          <div className="mt-4 flex flex-col items-center gap-3 rounded-card border border-dashed border-border-strong p-8 text-center">
+            <p className="text-body text-text-secondary">Chưa có ảnh trong thư viện.</p>
+            <Button variant="secondary" className="md:w-auto" onClick={() => setUploadOpen(true)}>
+              ＋ Thêm ảnh đầu tiên
+            </Button>
+          </div>
         )}
-        <ul className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4">
+        {/* Đợt 7: lưới ô vuông phủ kín, chú thích đè ở đáy ảnh (học cách bày của react-photo-album). */}
+        <ul className="mt-4 grid grid-cols-2 gap-2 md:grid-cols-3 md:gap-3 lg:grid-cols-4">
           {items.map((photo) => (
             <li key={photo.mediaId}>
               <button
                 type="button"
-                className="group w-full overflow-hidden rounded-card border border-border bg-surface text-left shadow-card hover:border-secondary"
+                aria-label={`Xem ảnh: ${photo.caption || formatDate(photo.createdAt)}`}
+                className="group relative block aspect-square w-full overflow-hidden rounded-card bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-info"
                 onClick={() => setSelected(photo.mediaId)}
               >
-                <ProtectedPhoto photo={photo} className="aspect-square w-full object-cover" />
-                <span className="block min-h-12 p-3 text-caption text-text-secondary">
+                <ProtectedPhoto
+                  photo={photo}
+                  className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-105"
+                />
+                <span className="absolute inset-x-0 bottom-0 truncate bg-gradient-to-t from-primary/85 to-transparent px-3 pb-2 pt-6 text-left text-caption text-cream-on-dark">
                   {photo.caption || formatDate(photo.createdAt)}
                 </span>
               </button>
@@ -297,6 +272,7 @@ export default function HeritagePhotosPage() {
         {photos.hasNextPage && (
           <div className="mt-5 text-center">
             <Button
+              variant="secondary"
               className="md:w-auto"
               disabled={photos.isFetchingNextPage}
               onClick={() => photos.fetchNextPage()}
@@ -306,6 +282,77 @@ export default function HeritagePhotosPage() {
           </div>
         )}
       </section>
+
+      <Modal
+        open={uploadOpen}
+        title="Thêm ảnh vào thư viện"
+        description="JPG, PNG hoặc WebP, tối đa 5 MB."
+        onClose={closeUpload}
+        actions={
+          <>
+            <Button variant="secondary" className="md:w-auto" onClick={closeUpload}>
+              Hủy
+            </Button>
+            <Button className="md:w-auto" type="submit" form="upload-photo-form" disabled={upload.isPending}>
+              {upload.isPending ? 'Đang tải...' : 'Tải ảnh lên'}
+            </Button>
+          </>
+        }
+      >
+        <form
+          id="upload-photo-form"
+          className="flex flex-col gap-4"
+          onSubmit={(event) => {
+            event.preventDefault();
+            const form = event.currentTarget;
+            const input = form.elements.namedItem('photo') as HTMLInputElement | null;
+            const file = input?.files?.[0];
+            setUploadError('');
+            if (!file) {
+              setUploadError('Vui lòng chọn ảnh cần tải lên.');
+              return;
+            }
+            if (
+              !['image/jpeg', 'image/png', 'image/webp'].includes(file.type) ||
+              file.size > 5 * 1024 * 1024
+            ) {
+              setUploadError('Ảnh phải có định dạng JPG, PNG hoặc WebP và không vượt quá 5 MB.');
+              return;
+            }
+            upload.mutate(
+              { file, photoCaption: caption },
+              {
+                onSuccess: () => {
+                  form.reset();
+                  setUploadOpen(false);
+                },
+              },
+            );
+          }}
+        >
+          <label className="flex flex-col gap-1.5 text-label">
+            Chọn ảnh
+            <input
+              name="photo"
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              className="rounded-control border border-border-strong bg-surface-muted px-3 py-2 text-body"
+            />
+          </label>
+          <TextField
+            label="Chú thích"
+            value={caption}
+            onChange={(event) => setCaption(event.target.value)}
+            maxLength={255}
+            placeholder="Mô tả ảnh để dễ tìm kiếm"
+          />
+          {uploadError && (
+            <p role="alert" className="text-body text-error">
+              {uploadError}
+            </p>
+          )}
+        </form>
+      </Modal>
 
       {/* Bấm nền để đóng; bàn phím đóng bằng Escape qua sự kiện cancel gốc của <dialog>. */}
       {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions */}
@@ -322,60 +369,74 @@ export default function HeritagePhotosPage() {
         }}
       >
         {activePhoto && (
-          <div className="mx-auto flex h-full w-full max-w-6xl flex-col items-center justify-center gap-3">
-            <div className="flex w-full justify-end gap-2">
-              {items.length > 1 && !targetMediaId && (
-                <button
-                  type="button"
-                  className="min-h-11 rounded-control border border-cream-on-dark/40 px-3 text-label"
-                  onClick={() => setSlideshow((value) => !value)}
-                >
-                  {slideshow ? 'Tạm dừng' : 'Trình chiếu'}
+          // Đợt 7: bộ đếm và nút Đóng ở trên, ‹ › hai bên ảnh, chú thích ở dưới (học từ yet-another-react-lightbox).
+          <div className="mx-auto flex h-full w-full max-w-6xl flex-col gap-3">
+            <div className="flex w-full items-center justify-between gap-2">
+              <span className="text-label" aria-live="polite">
+                {selectedIndex + 1} / {items.length}
+              </span>
+              <div className="flex gap-2">
+                {navigable && (
+                  <button type="button" className={LIGHTBOX_BUTTON} onClick={() => setSlideshow((value) => !value)}>
+                    {slideshow ? 'Tạm dừng' : 'Trình chiếu'}
+                  </button>
+                )}
+                {access.isAdmin && !confirmingDelete && (
+                  <button type="button" className={LIGHTBOX_BUTTON} onClick={() => setConfirmingDelete(true)}>
+                    Xóa ảnh
+                  </button>
+                )}
+                <button type="button" className={LIGHTBOX_BUTTON} onClick={() => setSelected(null)}>
+                  ✕ Đóng
                 </button>
-              )}
-              <button
-                type="button"
-                aria-label="Đóng"
-                className="min-h-11 rounded-control border border-cream-on-dark/40 px-3 text-label"
-                onClick={() => setSelected(null)}
-              >
-                Đóng
-              </button>
+              </div>
             </div>
-            <ProtectedPhoto
-              photo={activePhoto}
-              className="max-h-[75vh] max-w-full object-contain"
-            />
-            <div className="flex w-full items-center justify-between gap-3">
-              {items.length > 1 && !targetMediaId && (
-                <button
-                  type="button"
-                  className="min-h-11 rounded-control border border-cream-on-dark/40 px-3 text-label"
-                  onClick={() =>
-                    setSelected(
-                      items[(selectedIndex - 1 + items.length) % items.length]?.mediaId ?? null,
-                    )
-                  }
-                >
-                  Ảnh trước
-                </button>
-              )}
-              <p className="text-center text-caption">
-                {activePhoto.caption || formatDate(activePhoto.createdAt)}{' '}
-                · {selectedIndex + 1}/{items.length}
+            {/* Xác nhận ngay trong hộp xem ảnh: hộp Modal thường nằm dưới lớp <dialog> đang mở nên không bấm được. */}
+            {confirmingDelete && (
+              <div role="alertdialog" aria-label="Xác nhận xóa ảnh"
+                className="flex flex-wrap items-center justify-between gap-2 rounded-control bg-error-soft p-3 text-text-primary">
+                <p className="text-body">Xóa ảnh này khỏi album dòng họ? Ảnh đang gắn với tài liệu lịch sử thì không xóa được.</p>
+                <div className="flex gap-2">
+                  <Button variant="secondary" fullWidth={false} onClick={() => setConfirmingDelete(false)}>Hủy</Button>
+                  <Button variant="danger" fullWidth={false} loading={removePhoto.isPending}
+                    onClick={() => removePhoto.mutate(activePhoto.mediaId)}>Xóa ảnh</Button>
+                </div>
+              </div>
+            )}
+            {removePhoto.isError && (
+              <p role="alert" className="rounded-control bg-error-soft p-3 text-body text-error">
+                {removePhoto.error instanceof ApiError && removePhoto.error.code === 'CONFLICT_001'
+                  ? 'Ảnh đang được dùng cho một tài liệu lịch sử, hãy gỡ khỏi tài liệu trước khi xóa.'
+                  : removePhoto.error.message}
               </p>
-              {items.length > 1 && !targetMediaId && (
-                <button
-                  type="button"
-                  className="min-h-11 rounded-control border border-cream-on-dark/40 px-3 text-label"
-                  onClick={() =>
-                    setSelected(items[(selectedIndex + 1) % items.length]?.mediaId ?? null)
-                  }
-                >
-                  Ảnh sau
-                </button>
+            )}
+            <div className="relative flex min-h-0 flex-1 items-center justify-center">
+              <ProtectedPhoto photo={activePhoto} className="max-h-full max-w-full object-contain" />
+              {navigable && (
+                <>
+                  <button
+                    type="button"
+                    aria-label="Ảnh trước"
+                    className={`${LIGHTBOX_ARROW} left-0`}
+                    onClick={() => setSelected(items[(selectedIndex - 1 + items.length) % items.length]?.mediaId ?? null)}
+                  >
+                    ‹
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Ảnh sau"
+                    className={`${LIGHTBOX_ARROW} right-0`}
+                    onClick={() => setSelected(items[(selectedIndex + 1) % items.length]?.mediaId ?? null)}
+                  >
+                    ›
+                  </button>
+                </>
               )}
             </div>
+            <p className="text-center text-body">
+              {activePhoto.caption ? `${activePhoto.caption} · ` : ''}
+              {formatDate(activePhoto.createdAt)}
+            </p>
           </div>
         )}
       </dialog>

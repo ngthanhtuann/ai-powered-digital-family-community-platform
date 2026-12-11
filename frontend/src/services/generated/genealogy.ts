@@ -1587,6 +1587,8 @@ export interface operations {
                 q?: string;
                 /** @description Lọc theo chi họ */
                 branchId?: string;
+                /** @description Lọc theo trạng thái: true chỉ người đã mất, false chỉ người còn sống; bỏ trống thì lấy tất cả */
+                isDeceased?: boolean;
             };
             header?: never;
             path: {

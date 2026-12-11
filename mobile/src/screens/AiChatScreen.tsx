@@ -4,11 +4,12 @@ import {
   KeyboardAvoidingView,
   Platform,
   Pressable,
+  Share,
   Text,
   TextInput,
   View,
 } from 'react-native';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { DrawerNavigationProp } from '@react-navigation/drawer';
 import { ApiError } from '../services/api';
 import { AdminFamilyPicker } from '../components/AdminFamilyPicker';
@@ -44,6 +45,13 @@ export function AiChatScreen() {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [retryQuestion, setRetryQuestion] = useState<string | null>(null);
+  // Mở từ hồ sơ ("Hỏi trợ lý AI về người này"): điền sẵn câu hỏi để người dùng xem lại rồi tự gửi (như web ?q=).
+  const prefill = useRoute<RouteProp<AppDrawerParamList, 'AiChat'>>().params?.q;
+  const [appliedPrefill, setAppliedPrefill] = useState<string | undefined>();
+  if (prefill && prefill !== appliedPrefill) {
+    setAppliedPrefill(prefill);
+    setQuestion(prefill);
+  }
   const listRef = useRef<FlatList<Message>>(null);
   // Tăng khi bấm "Cuộc trò chuyện mới" để bỏ câu trả lời của cuộc cũ còn đang chờ (giống bản web).
   const conversationVersion = useRef(0);
@@ -159,7 +167,20 @@ export function AiChatScreen() {
                 gap: 10,
               }}
             >
-              <Text style={[text.body, { color: colors.textPrimary }]}>{item.text}</Text>
+              {/* Giữ lâu để chọn và chép chữ; nút Chia sẻ mở bảng chia sẻ của máy (có mục Sao chép). */}
+              <Text selectable style={[text.body, { color: colors.textPrimary }]}>
+                {item.text}
+              </Text>
+              {item.role === 'assistant' ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Chia sẻ hoặc sao chép câu trả lời"
+                  onPress={() => void Share.share({ message: item.text })}
+                  style={{ alignSelf: 'flex-start', minHeight: 32, justifyContent: 'center' }}
+                >
+                  <Text style={[text.caption, { color: colors.info }]}>Chia sẻ / Sao chép</Text>
+                </Pressable>
+              ) : null}
               {item.sources?.length ? (
                 <View style={{ gap: 6 }}>
                   <Text style={[text.caption, { color: colors.textSecondary }]}>

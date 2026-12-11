@@ -65,18 +65,20 @@ public interface PersonRepository extends JpaRepository<Person, UUID>, Directory
     boolean isActiveParentOf(@Param("parentId") UUID parentId, @Param("childId") UUID childId);
 
     /**
-     * Tìm theo họ tên không phân biệt hoa thường và không dấu (unaccent, V12; như Danh bạ), lọc chi; tham số null
+     * Tìm theo họ tên không phân biệt hoa thường và không dấu (unaccent, V12; như Danh bạ), lọc chi và trạng thái
+     * còn sống/đã mất; tham số null
      * thì bỏ qua điều kiện đó. pattern là mẫu LIKE đã escape bằng "!" (SCRUM-102).
      */
     @Query("""
             select p from Person p
             where p.familyId = :familyId and p.deletedAt is null
               and (:branchId is null or p.branchId = :branchId)
+              and (:deceased is null or p.deceased = :deceased)
               and (:pattern is null or lower(function('unaccent', p.fullName))
                    like lower(function('unaccent', cast(:pattern as string))) escape '!')
             """)
     Page<Person> search(@Param("familyId") UUID familyId, @Param("branchId") UUID branchId,
-                        @Param("pattern") String pattern, Pageable pageable);
+                        @Param("deceased") Boolean deceased, @Param("pattern") String pattern, Pageable pageable);
 
     long countByFamilyIdAndDeletedAtIsNull(UUID familyId);
 

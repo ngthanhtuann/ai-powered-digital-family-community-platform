@@ -1,8 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import { useState } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect, useState } from 'react';
+import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
 import { TextField } from '@/components/ui/TextField';
@@ -21,7 +21,7 @@ const GENDER_LABEL: Record<string, string> = { MALE: 'Nam', FEMALE: 'Nữ', OTHE
 /** Vợ/chồng của một người theo cạnh MARRIAGE trên cây (SCRUM-144, 145). */
 export type SpouseLink = { marriageId: string; id: string; name: string; status: string; deceased: boolean };
 
-export function PersonPanel({ familyId, personId, people, edges = [], myPersonId, topAncestorId, canManage, onRelation, onClose }: {
+export function PersonPanel({ familyId, personId, people, edges = [], myPersonId, topAncestorId, canManage, addRequest, onRelation, onClose }: {
   familyId: string;
   personId: string;
   people: TreeNode[];
@@ -30,11 +30,16 @@ export function PersonPanel({ familyId, personId, people, edges = [], myPersonId
   /** Người tổ (gốc cây): thêm con trai cho người tổ thì gợi ý lập chi mới (BR-GEN-30). */
   topAncestorId?: string;
   canManage: boolean;
+  /** Bấm "+" trên cây: mở ngay hộp thêm người thân loại này. */
+  addRequest?: { mode: RelationMode; n: number } | null;
   onRelation: (relation: Relationship | null) => void;
   onClose: () => void;
 }) {
   const person = useQuery({ queryKey: ['person', personId], queryFn: () => genealogyApi.person(personId) });
   const [mode, setMode] = useState<RelationMode | null>(null);
+  useEffect(() => {
+    if (addRequest && canManage) setMode(addRequest.mode);
+  }, [addRequest, canManage]);
   const [deathOpen, setDeathOpen] = useState(false);
   const [adding, setAdding] = useState(false);
   const [divorcing, setDivorcing] = useState<SpouseLink | null>(null);
@@ -58,6 +63,15 @@ export function PersonPanel({ familyId, personId, people, edges = [], myPersonId
     onSuccess: (data) => onRelation(data),
   });
   const p = person.data;
+  // BR-GEN-28: trưởng chi ghi ly hôn khi quản lý một trong hai vợ chồng; hồ sơ người kia dùng chung bộ đệm ['person', id].
+  const spouseManage = useQueries({
+    queries: spouses.map((s) => ({
+      queryKey: ['person', s.id],
+      queryFn: () => genealogyApi.person(s.id),
+      enabled: canManage && !p?.canManage && s.status === 'MARRIED',
+    })),
+  });
+  const canDivorce = (index: number) => canManage && Boolean(p?.canManage || spouseManage[index]?.data?.canManage);
   const others = people.filter((n) => n.id !== personId).sort((a, b) => (a.fullName ?? '').localeCompare(b.fullName ?? '', 'vi'));
   const shownOnTree = new Set(people.map((n) => n.id));
   const offTree = relation.data?.path?.filter((step) => !shownOnTree.has(step.id)).length ?? 0;
@@ -88,7 +102,7 @@ export function PersonPanel({ familyId, personId, people, edges = [], myPersonId
           </div>
         </div>
         <Link href={`/persons/${p.id}`} className="inline-block text-body text-info underline">Xem hồ sơ đầy đủ</Link>
-        {canManage && (
+        {canManage && p.canManage && (
           <div className="grid gap-2">
             <Button variant="secondary" aria-expanded={adding} onClick={() => setAdding(!adding)}>Thêm người thân</Button>
             {adding && (
@@ -142,11 +156,11 @@ export function PersonPanel({ familyId, personId, people, edges = [], myPersonId
       {spouses.length > 0 && p && (
         <div className="grid gap-2 border-t border-border pt-4">
           <p className="text-label">Hôn nhân</p>
-          {spouses.map((s) => (
+          {spouses.map((s, index) => (
             <div key={s.marriageId} className="flex flex-wrap items-center justify-between gap-2 text-body">
               <span>{s.name} · {s.status === 'MARRIED' ? 'đang kết hôn' : s.status === 'DIVORCED' ? 'đã ly hôn' : 'góa'}</span>
-              {/* BR-GEN-28: trưởng họ, trưởng chi hoặc chính hai vợ chồng ghi ly hôn. */}
-              {s.status === 'MARRIED' && !s.deceased && (canManage || personId === myPersonId || s.id === myPersonId) && (
+              {/* BR-GEN-28: trưởng họ, trưởng chi quản lý một trong hai người, hoặc chính hai vợ chồng ghi ly hôn. */}
+              {s.status === 'MARRIED' && !s.deceased && (canDivorce(index) || personId === myPersonId || s.id === myPersonId) && (
                 <Button fullWidth={false} variant="secondary" onClick={() => setDivorcing(s)}>Ghi ly hôn</Button>
               )}
             </div>

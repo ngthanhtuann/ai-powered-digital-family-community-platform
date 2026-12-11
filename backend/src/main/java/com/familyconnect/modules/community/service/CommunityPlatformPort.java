@@ -23,6 +23,8 @@ public interface CommunityPlatformPort {
     /** BR-COM-05, BR-COM-06: BRANCH_ADMIN trong phạm vi chi mình quản lý, hoặc SYSTEM_ADMIN. */
     boolean canModerate(Actor actor, UUID familyId, UUID branchId);
     void requireCanModerate(Actor actor, UUID familyId, UUID branchId);
+    /** UC-AUTH-09 luồng 2d: người ẩn nội dung có phải SYSTEM_ADMIN không (hỏi qua MembershipQuery). */
+    boolean isSystemAdmin(UUID userId);
     /** Họ tên theo userId; người đã xóa tài khoản có tên mặc định. */
     Map<UUID, String> authorNames(Collection<UUID> userIds);
     /**

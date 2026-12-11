@@ -21,6 +21,16 @@ export const eventsApi = {
       ...(period === 'upcoming' ? { from: now } : { to: now }),
       ...(familyId ? { familyId } : {}),
     }),
+  /** Sự kiện bắt đầu trong [from, to) cho lịch tháng (GET /events?from&to). */
+  between: (page: number, from: string, to: string, familyId?: string) =>
+    api.list<Event>('/events', {
+      page,
+      size: 100,
+      sort: 'startAt,asc',
+      from,
+      to,
+      ...(familyId ? { familyId } : {}),
+    }),
   detail: (id: string) => api.get<Event>(`/events/${encodeURIComponent(id)}`),
   rsvp: (id: string, rsvpStatus: EventRsvp) =>
     api.put<Participant>(`/events/${encodeURIComponent(id)}/rsvp`, {
@@ -57,6 +67,14 @@ export const eventManageApi = {
       sort: 'createdAt,desc',
       ...(rsvpStatus ? { rsvpStatus } : {}),
     }),
+  /** UC-EVT-03, BR-EVT-03: chỉ thêm người đã có tài khoản; đã có trong danh sách trả 409 CONFLICT_001. */
+  addParticipant: (eventId: string, userId: string) =>
+    api.post<Participant>(`/events/${encodeURIComponent(eventId)}/participants`, {
+      userId,
+      rsvpStatus: 'MAYBE',
+    } satisfies Schemas['ParticipantRequest']),
+  removeParticipant: (participantId: string) =>
+    api.delete(`/participants/${encodeURIComponent(participantId)}`),
   updateAttendance: (eventId: string, participantId: string, attended: boolean) =>
     api.put<Participant>(
       `/events/${encodeURIComponent(eventId)}/participants/${encodeURIComponent(participantId)}/attendance`,

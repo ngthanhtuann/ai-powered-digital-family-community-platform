@@ -3,6 +3,8 @@ import { api } from '@/lib/api';
 
 type Schemas = components['schemas'];
 
+export type Family = Schemas['Family'];
+export type FamilyInput = Schemas['FamilyInput'];
 export type Person = Schemas['Person'];
 export type PersonInput = Schemas['PersonInput'];
 export type DeathInput = Schemas['DeathInput'];
@@ -25,7 +27,7 @@ export type Relationship = NonNullable<Schemas['RelationshipResponse']['data']>;
 
 /** API Gia phả theo genealogy.yaml (UC-GEN-03 đến 08). */
 export const genealogyApi = {
-  persons: (familyId: string, params: { q?: string; page: number; size: number; sort?: string }) =>
+  persons: (familyId: string, params: { q?: string; branchId?: string; isDeceased?: boolean; page: number; size: number; sort?: string }) =>
     api.list<Person>(`/families/${familyId}/persons`, params),
   createPerson: (familyId: string, input: PersonInput) => api.post<Person>(`/families/${familyId}/persons`, input),
   updatePerson: (personId: string, input: PersonInput) => api.put<Person>(`/persons/${personId}`, input),
@@ -36,6 +38,14 @@ export const genealogyApi = {
   /** UC-GEN-02, BR-GEN-30: người lập chi chưa thuộc chi nào thì vào chi. */
   createBranch: (familyId: string, input: BranchInput) => api.post(`/families/${familyId}/branches`, input),
   updateBranch: (branchId: string, input: BranchInput) => api.put(`/branches/${branchId}`, input),
+  /** BR-GEN-09: chi còn thành viên hoặc chi con thì 409 GEN_002. */
+  deleteBranch: (branchId: string) => api.delete(`/branches/${branchId}`),
+  /** UC-GEN-01: sửa cho trưởng họ, SYSTEM_ADMIN; xóa chỉ SYSTEM_ADMIN, còn thành viên thì 409 GEN_001. */
+  family: (familyId: string) => api.get<Family>(`/families/${familyId}`),
+  updateFamily: (familyId: string, input: FamilyInput) => api.put<Family>(`/families/${familyId}`, input),
+  deleteFamily: (familyId: string) => api.delete(`/families/${familyId}`),
+  /** BR-GEN-09: còn quan hệ cha-mẹ-con hoặc hôn nhân thì 409 GEN_004. */
+  deletePerson: (personId: string) => api.delete(`/persons/${personId}`),
   branchHeads: (familyId: string) => api.get<BranchHead[]>(`/families/${familyId}/branch-heads`),
   setBranchHead: (branchId: string, personId: string | null) => api.put<BranchHead>(`/branches/${branchId}/head`, { personId }),
   /** BR-GEN-26: tạo người thân mới và nối quan hệ trong một lần lưu. */

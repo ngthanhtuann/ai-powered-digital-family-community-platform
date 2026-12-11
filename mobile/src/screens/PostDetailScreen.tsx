@@ -1,7 +1,7 @@
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   Alert,
   FlatList,
@@ -21,6 +21,7 @@ import {
   nextPage,
   useFamilyBranches,
 } from '../components/community-ui';
+import { ActionMenu, type ActionMenuItem } from '../components/form-ui';
 import { PersonAvatar } from '../components/genealogy-ui';
 import { Button, Card, Loading, Notice } from '../components/ui';
 import type { RootStackParamList } from '../navigation/types';
@@ -181,12 +182,23 @@ export function PostDetailScreen() {
               <ErrorPanel error={post.error} retry={() => post.refetch()} />
             ) : (
               <Card>
-                <AuthorLink
-                  name={post.data.authorName}
-                  personId={post.data.authorPersonId}
-                  mediaId={post.data.authorAvatarMediaId}
-                  onOpen={openPerson}
-                  size={44}
+                <ItemActions
+                  header={
+                    <AuthorLink
+                      name={post.data.authorName}
+                      personId={post.data.authorPersonId}
+                      mediaId={post.data.authorAvatarMediaId}
+                      onOpen={openPerson}
+                      size={44}
+                    />
+                  }
+                  kind="bài"
+                  mine={post.data.createdBy === myId}
+                  canDelete={post.data.canDelete}
+                  canReport={canReport}
+                  onEdit={() => setEditingPost(post.data.content)}
+                  onDelete={confirmDeletePost}
+                  target={{ type: 'POST', id: postId }}
                 />
                 <Text style={[text.caption, { color: colors.textSecondary }]}>
                   {formatWhen(post.data.createdAt)} ·{' '}
@@ -215,14 +227,6 @@ export function PostDetailScreen() {
                     {post.data.content}
                   </Text>
                 )}
-                <ItemActions
-                  mine={post.data.createdBy === myId}
-                  canDelete={post.data.canDelete}
-                  canReport={canReport}
-                  onEdit={() => setEditingPost(post.data.content)}
-                  onDelete={confirmDeletePost}
-                  target={{ type: 'POST', id: postId }}
-                />
                 <Text style={[text.caption, { color: colors.textSecondary }]}>
                   {Object.values(post.data.reactionCounts).reduce((sum, n) => sum + n, 0)} cảm xúc ·{' '}
                   {post.data.commentCount} bình luận
@@ -369,6 +373,8 @@ const inputStyle = {
 
 /** Sửa, xóa của chủ nội dung; xóa của người quản lý (canDelete); báo cáo vi phạm của người khác (UC-ADM-02). */
 function ItemActions({
+  header,
+  kind,
   mine,
   canDelete,
   canReport,
@@ -376,6 +382,9 @@ function ItemActions({
   onDelete,
   target,
 }: {
+  header: ReactNode;
+  /** 'bài' cho bài đăng (nhãn "Sửa bài", "Báo cáo bài viết"), bỏ trống cho bình luận. */
+  kind?: 'bài';
   mine: boolean;
   canDelete?: boolean;
   canReport: boolean;
@@ -393,21 +402,34 @@ function ItemActions({
     },
     onError: (error) => setDone(error.message),
   });
-  const link = (label: string, onPress: () => void, color: string = colors.info) => (
-    <Pressable
-      accessibilityRole="button"
-      onPress={onPress}
-      style={{ minHeight: 44, justifyContent: 'center' }}
-    >
-      <Text style={[text.label, { color }]}>{label}</Text>
-    </Pressable>
-  );
+  // Menu ⋯ như web: sửa (chủ nội dung), báo cáo (người khác), xóa tách riêng ở cuối.
+  const items: ActionMenuItem[] = [
+    ...(mine ? [{ label: kind ? 'Sửa bài' : 'Sửa', onSelect: onEdit }] : []),
+    ...(!mine && canReport
+      ? [
+          {
+            label: kind ? 'Báo cáo bài viết' : 'Báo cáo',
+            onSelect: () => {
+              setDone(null);
+              setReason('');
+            },
+          },
+        ]
+      : []),
+    ...(mine || canDelete
+      ? [{ label: kind ? 'Xóa bài' : 'Xóa', danger: true, separated: true, onSelect: onDelete }]
+      : []),
+  ];
   return (
     <View style={{ gap: 4 }}>
-      <View style={{ flexDirection: 'row', gap: 16 }}>
-        {mine ? link('Sửa', onEdit) : null}
-        {mine || canDelete ? link('Xóa', onDelete, colors.error) : null}
-        {!mine && canReport && reason === null ? link('Báo cáo', () => setReason('')) : null}
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        <View style={{ flex: 1 }}>{header}</View>
+        {items.length ? (
+          <ActionMenu
+            label={kind ? 'Thao tác với bài đăng' : 'Thao tác với bình luận'}
+            items={items}
+          />
+        ) : null}
       </View>
       {reason !== null ? (
         <>
@@ -505,15 +527,22 @@ function CommentBody({
   const failed = update.error ?? remove.error;
   return (
     <View style={{ gap: 2 }}>
-      <AuthorLink
-        name={item.authorName}
-        personId={item.authorPersonId}
-        mediaId={item.authorAvatarMediaId}
-        onOpen={onOpenPerson}
+      <ItemActions
+        header={
+          <AuthorLink
+            name={item.authorName}
+            personId={item.authorPersonId}
+            mediaId={item.authorAvatarMediaId}
+            onOpen={onOpenPerson}
+          />
+        }
+        mine={item.createdBy === myId}
+        canDelete={item.canDelete}
+        canReport={canReport}
+        onEdit={() => setEditing(item.content)}
+        onDelete={confirmDelete}
+        target={{ type: 'COMMENT', id: item.id }}
       />
-      <Text style={[text.caption, { color: colors.textSecondary }]}>
-        {formatWhen(item.createdAt)}
-      </Text>
       {editing !== null ? (
         <>
           <TextInput
@@ -533,27 +562,36 @@ function CommentBody({
           <Button title="Hủy" variant="secondary" onPress={() => setEditing(null)} />
         </>
       ) : (
-        <Text style={[text.body, { color: colors.textPrimary }]}>{item.content}</Text>
+        // Bong bóng bình luận như web.
+        <View
+          style={{
+            alignSelf: 'flex-start',
+            maxWidth: '100%',
+            backgroundColor: colors.surfaceMuted,
+            borderRadius: radius.card,
+            paddingHorizontal: 12,
+            paddingVertical: 8,
+          }}
+        >
+          <Text style={[text.body, { color: colors.textPrimary }]}>{item.content}</Text>
+        </View>
       )}
       {failed ? (
         <Text style={[text.caption, { color: colors.error }]}>{failed.message}</Text>
       ) : null}
-      <ItemActions
-        mine={item.createdBy === myId}
-        canDelete={item.canDelete}
-        canReport={canReport}
-        onEdit={() => setEditing(item.content)}
-        onDelete={confirmDelete}
-        target={{ type: 'COMMENT', id: item.id }}
-      />
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={`Trả lời ${item.authorName ?? ''}`}
-        onPress={() => onReply(item)}
-        style={{ minHeight: 44, justifyContent: 'center' }}
-      >
-        <Text style={[text.label, { color: colors.info }]}>Trả lời</Text>
-      </Pressable>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+        <Text style={[text.caption, { color: colors.textSecondary }]}>
+          {formatWhen(item.createdAt)}
+        </Text>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Trả lời ${item.authorName ?? ''}`}
+          onPress={() => onReply(item)}
+          style={{ minHeight: 44, justifyContent: 'center' }}
+        >
+          <Text style={[text.label, { color: colors.info }]}>Trả lời</Text>
+        </Pressable>
+      </View>
     </View>
   );
 }
